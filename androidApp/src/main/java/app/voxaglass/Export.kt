@@ -152,7 +152,7 @@ private suspend fun mux(dest: File, raw: File, cues: List<Cue>, spec: Video?, pr
                                 n
                             } || moved
                         }
-                        if (v != null && captions != null && spec != null) {
+                        if (v != null && captions != null) {
                             moved = v.feed(pts) { id ->
                                 if (pts >= duration) 0 else {
                                     captions.write(requireNotNull(v.codec.getInputImage(id)), (pts / 1000).toInt())
@@ -245,3 +245,4 @@ private class Captions(val spec: Video, val cues: List<Cue>) {
         }
     }
 }
+
