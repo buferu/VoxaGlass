@@ -1,0 +1,17 @@
+**/build/
+.gradle/
+.kotlin/
+.idea/
+local.properties
+*.iml
+*.keystore
+*.jks
+*.p12
+*.pem
+.env*
+androidApp/libs/
+androidApp/src/main/assets/speech/
+*.log
+.impeccable/review/
+out/
+__pycache__/
