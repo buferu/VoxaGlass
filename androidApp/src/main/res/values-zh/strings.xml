@@ -1,0 +1,19 @@
+<resources>
+    <string name="choose">选择语言</string>
+    <string name="subtitle">稍后可在设置中更改。</string>
+    <string name="onward">继续</string>
+    <string name="notebooks">笔记本</string>
+    <string name="prompter">提词器</string>
+    <string name="catalog">目录</string>
+    <string name="settings">设置</string>
+    <string name="voices">声音</string>
+    <string name="scripts">脚本</string>
+    <string name="search">搜索</string>
+    <string name="skip">跳过</string>
+    <string name="save">保存</string>
+    <string name="create">新建笔记本</string>
+    <string name="language">语言</string>
+    <string name="theme">主题</string>
+    <string name="text">文本</string>
+    <string name="cells">单元格</string>
+</resources>

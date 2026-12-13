@@ -1,0 +1,19 @@
+<resources>
+    <string name="choose">Elige tu idioma</string>
+    <string name="subtitle">Puedes cambiarlo en Ajustes.</string>
+    <string name="onward">Continuar</string>
+    <string name="notebooks">Cuadernos</string>
+    <string name="prompter">Apuntador</string>
+    <string name="catalog">Catálogo</string>
+    <string name="settings">Ajustes</string>
+    <string name="voices">Voces</string>
+    <string name="scripts">Guiones</string>
+    <string name="search">Buscar</string>
+    <string name="skip">Omitir</string>
+    <string name="save">Guardar</string>
+    <string name="create">Nuevo cuaderno</string>
+    <string name="language">Idioma</string>
+    <string name="theme">Tema</string>
+    <string name="text">Texto</string>
+    <string name="cells">Celdas</string>
+</resources>

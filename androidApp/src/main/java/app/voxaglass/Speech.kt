@@ -1,0 +1,230 @@
+package app.voxaglass
+
+import android.content.Context
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import app.voxaglass.core.*
+import com.k2fsa.sherpa.onnx.*
+import java.io.File
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.math.*
+
+class PlaybackService : MediaSessionService() {
+    private lateinit var session: MediaSession
+    override fun onCreate() {
+        super.onCreate()
+        val attr = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build()
+        val player = ExoPlayer.Builder(this).setAudioAttributes(attr, true).setHandleAudioBecomingNoisy(true).build()
+        session = MediaSession.Builder(this, player).build()
+    }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+    override fun onDestroy() {
+        session.player.release()
+        session.release()
+        super.onDestroy()
+    }
+}
+
+data class Voice(val key: String, val en: String, val ru: String, val art: Int, val speaker: Int = 0)
+val voices = listOf(
+    Voice("ru_RU-dmitri", "Dmitri", "Дмитрий", R.drawable.prism),
+    Voice("ru_RU-denis", "Denis", "Денис", R.drawable.mint),
+    Voice("ru_RU-ruslan", "Ruslan", "Руслан", R.drawable.cinema),
+    Voice("en_US-ljspeech", "Clara", "Клара", R.drawable.pearl),
+    Voice("en_US-libritts_r", "Arthur", "Артур", R.drawable.globe, 1),
+)
+const val RATE = 22050
+data class Segment(val cell: Int, val from: Int, val count: Int, val text: String, val pre: Int, val post: Int)
+data class Clip(val file: File, val cues: List<Cue>, val duration: Int, val segment: Segment)
+
+fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false): List<Segment> = buildList {
+    for (i in start..if (single) start else cells.lastIndex) {
+        val c = cells[i]
+        val words = c.words
+        if (c.muted || words.isEmpty()) continue
+        var j = if (i == start) word.coerceIn(words.indices) else 0
+        while (j < words.size) {
+            var end = j + 1
+            while (end < words.size && end - j < 20) {
+                val gap = c.text.substring(words[end - 1].end, words[end].start)
+                if (gap.any { it in ".!?\n。؟" } || (end - j >= 8 && gap.contains(','))) break
+                end++
+            }
+            val text = c.text.substring(words[j].start, words.getOrNull(end)?.start ?: c.text.length).trim()
+            add(Segment(i, j, end - j, text, if (j == 0) c.before else 0, if (end == words.size) c.pause else 0))
+            j = end
+        }
+    }
+}
+
+fun ByteArray.sha256() = MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
+
+class Speech(private val context: Context) {
+    private val lock = Mutex()
+    private var current = ""
+    private var engine: OfflineTts? = null
+    private val clips = LinkedHashMap<String, Clip>(32, .75f, true)
+    private val cache get() = File(context.cacheDir, "pcm")
+    var rtf = 0.0
+        private set
+
+    private fun copyVoice(path: String): File {
+        val dest = File(context.noBackupFilesDir, "speech-1/$path")
+        if (dest.isFile) return dest
+        val src = "speech/$path"
+        val children = context.assets.list(src).orEmpty()
+        if (children.isNotEmpty()) {
+            children.forEach { copyVoice("$path/$it") }
+        } else {
+            dest.parentFile?.mkdirs()
+            val tmp = File(dest.parent, dest.name + ".part")
+            context.assets.open(src).use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            check(tmp.renameTo(dest))
+        }
+        return dest
+    }
+
+    private fun model(key: String): OfflineTts {
+        if (key == current) engine?.let { return it }
+        engine?.release()
+        engine = null
+        val root = if (voices.any { it.key == key }) copyVoice(key)
+        else File(context.filesDir, "packs").resolve(key.also { require(it.matches(Regex("[a-zA-Z0-9_-]+"))) })
+        val data = File(context.noBackupFilesDir, "speech-1/espeak-ng-data")
+        if (!File(data, ".ready").isFile) {
+            copyVoice("espeak-ng-data")
+            File(data, ".ready").createNewFile()
+        }
+        require(root.resolve("model.onnx").isFile && root.resolve("tokens.txt").isFile)
+        val vits = OfflineTtsVitsModelConfig(
+            model = root.resolve("model.onnx").path,
+            tokens = root.resolve("tokens.txt").path,
+            dataDir = data.path,
+            noiseScale = .5f,
+            noiseScaleW = .333f,
+        )
+        return OfflineTts(config = OfflineTtsConfig(OfflineTtsModelConfig(vits = vits, numThreads = 2))).also {
+            engine = it
+            current = key
+        }
+    }
+
+    suspend fun render(book: Book, part: Segment, default: String, auto: Boolean, speed: Float = 1f): Clip =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                val cell = book.cells[part.cell]
+                val key = cell.voice.ifEmpty { voiceFor(part.text, book.voice.ifEmpty { default }, auto) }
+                val line = spokenText(part.text, book.rules)
+                val sig = listOf(key, line, part, cell.speed, cell.pitch, cell.gain, speed).toString().toByteArray().sha256()
+                clips[sig]?.takeIf { it.file.isFile }?.let { return@withLock it }
+                val tts = model(key)
+                val started = System.nanoTime()
+                val factor = (cell.speed * speed).coerceIn(.1f, 5f)
+                val neural = factor.coerceIn(.65f, 1.65f)
+                val sid = voices.find { it.key == key }?.speaker ?: 0
+                val result = tts.generate(line, sid, neural)
+                check(result.samples.isNotEmpty() && result.sampleRate > 0)
+                val samples = process(result.samples, result.sampleRate, factor / neural, cell)
+                rtf = (System.nanoTime() - started) * RATE / 1e9 / samples.size
+                val head = part.pre * RATE / 1000
+                val total = head + samples.size + part.post * RATE / 1000
+                val timed = align(tokenize(part.text), samples, RATE).map {
+                    it.copy(index = it.index + part.from, ms = it.ms + part.pre, end = it.end + part.pre)
+                }
+                cache.mkdirs()
+                val target = cache.resolve("$sig.wav")
+                target.outputStream().buffered().use { out ->
+                    out.write(wavHeader(total * 2))
+                    out.write(ByteArray(2 * head))
+                    for (s in samples) {
+                        val value = (s.coerceIn(-1f, 1f) * 32767).roundToInt()
+                        out.write(value)
+                        out.write(value shr 8)
+                    }
+                    out.write(ByteArray(2 * (total - head - samples.size)))
+                }
+                Clip(target, timed, (total * 1000L / RATE).toInt(), part).also {
+                    clips[sig] = it
+                    if (clips.size > 80) clips.remove(clips.keys.first())
+                }
+            }
+        }
+
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            clips.clear()
+            cache.listFiles()?.filter { it.extension == "wav" }?.forEach { it.delete() }
+            engine?.release()
+            engine = null
+        }
+    }
+}
+
+fun wavHeader(bytes: Int): ByteArray = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+    put("RIFF".toByteArray())
+    putInt(36 + bytes)
+    put("WAVEfmt ".toByteArray())
+    putInt(16)
+    putShort(1)
+    putShort(1)
+    putInt(RATE)
+    putInt(RATE * 2)
+    putShort(2)
+    putShort(16)
+    put("data".toByteArray())
+    putInt(bytes)
+}.array()
+
+fun Clip.copyPcm(out: OutputStream) = file.inputStream().use {
+    check(it.skip(44) == 44L)
+    it.copyTo(out)
+}
+
+// Resample for pitch, then overlap speech grains at the requested duration.
+fun process(input: FloatArray, rate: Int, stretch: Float, cell: Cell): FloatArray {
+    val step = (rate.toDouble() / RATE * 2.0.pow(cell.pitch / 12.0)).toFloat()
+    val gain = 10.0.pow(cell.gain / 20.0).toFloat()
+    val source = FloatArray((input.size / step).toInt().coerceAtLeast(1)) { i ->
+        val p = i * step
+        val n = p.toInt().coerceAtMost(input.lastIndex)
+        (input[n] + (input[min(n + 1, input.lastIndex)] - input[n]) * (p - n)) * gain
+    }
+    val length = (input.size.toDouble() * RATE / rate / stretch).toInt().coerceAtLeast(1)
+    if (abs(length - source.size) <= 1) return source
+    val output = FloatArray(length)
+    val hop = RATE / 50
+    for (p in output.indices step hop) {
+        val target = (p.toLong() * source.size / length).toInt()
+        var best = target
+        var score = Double.NEGATIVE_INFINITY
+        if (p > 0 && p + hop < length) {
+            for (offset in max(0, target - 90)..min(source.size - hop, target + 90) step 3) {
+                var dot = 0.0
+                var norm = 1e-8
+                for (j in 0 until hop step 6) {
+                    dot += output[p + j] * source[offset + j]
+                    norm += source[offset + j] * source[offset + j]
+                }
+                val similarity = dot / sqrt(norm)
+                if (similarity > score) {
+                    best = offset
+                    score = similarity
+                }
+            }
+        }
+        for (j in 0 until minOf(2 * hop, length - p, source.size - best)) {
+            val mix = if (p == 0) 1f else min(1f, j.toFloat() / hop)
+            output[p + j] = output[p + j] * (1f - mix) + source[best + j] * mix
+        }
+    }
+    return output
+}

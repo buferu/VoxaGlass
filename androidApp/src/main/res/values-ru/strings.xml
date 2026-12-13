@@ -1,0 +1,19 @@
+<resources>
+    <string name="choose">Выберите язык</string>
+    <string name="subtitle">Язык можно изменить в настройках.</string>
+    <string name="onward">Продолжить</string>
+    <string name="notebooks">Блокноты</string>
+    <string name="prompter">Суфлёр</string>
+    <string name="catalog">Каталог</string>
+    <string name="settings">Настройки</string>
+    <string name="voices">Голоса</string>
+    <string name="scripts">Тексты</string>
+    <string name="search">Поиск</string>
+    <string name="skip">Пропустить</string>
+    <string name="save">Сохранить</string>
+    <string name="create">Новый блокнот</string>
+    <string name="language">Язык</string>
+    <string name="theme">Тема</string>
+    <string name="text">Текст</string>
+    <string name="cells">Ячейки</string>
+</resources>

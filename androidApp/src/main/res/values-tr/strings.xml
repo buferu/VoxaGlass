@@ -1,0 +1,19 @@
+<resources>
+    <string name="choose">Dil seçin</string>
+    <string name="subtitle">Daha sonra Ayarlar üzerinden değiştirin.</string>
+    <string name="onward">Devam</string>
+    <string name="notebooks">Defterler</string>
+    <string name="prompter">Suflör</string>
+    <string name="catalog">Katalog</string>
+    <string name="settings">Ayarlar</string>
+    <string name="voices">Sesler</string>
+    <string name="scripts">Metinler</string>
+    <string name="search">Ara</string>
+    <string name="skip">Atla</string>
+    <string name="save">Kaydet</string>
+    <string name="create">Yeni defter</string>
+    <string name="language">Dil</string>
+    <string name="theme">Tema</string>
+    <string name="text">Metin</string>
+    <string name="cells">Hücreler</string>
+</resources>

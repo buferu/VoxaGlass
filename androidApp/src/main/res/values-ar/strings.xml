@@ -1,0 +1,19 @@
+<resources>
+    <string name="choose">اختر لغتك</string>
+    <string name="subtitle">يمكنك تغييرها لاحقًا في الإعدادات.</string>
+    <string name="onward">متابعة</string>
+    <string name="notebooks">الدفاتر</string>
+    <string name="prompter">الملقّن</string>
+    <string name="catalog">المكتبة</string>
+    <string name="settings">الإعدادات</string>
+    <string name="voices">الأصوات</string>
+    <string name="scripts">النصوص</string>
+    <string name="search">بحث</string>
+    <string name="skip">تخطّي</string>
+    <string name="save">حفظ</string>
+    <string name="create">دفتر جديد</string>
+    <string name="language">اللغة</string>
+    <string name="theme">المظهر</string>
+    <string name="text">النص</string>
+    <string name="cells">الخلايا</string>
+</resources>

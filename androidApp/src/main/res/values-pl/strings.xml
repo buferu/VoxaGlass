@@ -1,0 +1,19 @@
+<resources>
+    <string name="choose">Wybierz język</string>
+    <string name="subtitle">Możesz go zmienić w ustawieniach.</string>
+    <string name="onward">Dalej</string>
+    <string name="notebooks">Notatniki</string>
+    <string name="prompter">Prompter</string>
+    <string name="catalog">Katalog</string>
+    <string name="settings">Ustawienia</string>
+    <string name="voices">Głosy</string>
+    <string name="scripts">Teksty</string>
+    <string name="search">Szukaj</string>
+    <string name="skip">Pomiń</string>
+    <string name="save">Zapisz</string>
+    <string name="create">Nowy notatnik</string>
+    <string name="language">Język</string>
+    <string name="theme">Motyw</string>
+    <string name="text">Tekst</string>
+    <string name="cells">Komórki</string>
+</resources>

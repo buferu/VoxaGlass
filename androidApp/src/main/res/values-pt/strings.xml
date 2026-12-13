@@ -1,0 +1,19 @@
+<resources>
+    <string name="choose">Escolha o idioma</string>
+    <string name="subtitle">Você pode alterar nas configurações.</string>
+    <string name="onward">Continuar</string>
+    <string name="notebooks">Cadernos</string>
+    <string name="prompter">Teleprompter</string>
+    <string name="catalog">Catálogo</string>
+    <string name="settings">Ajustes</string>
+    <string name="voices">Vozes</string>
+    <string name="scripts">Roteiros</string>
+    <string name="search">Buscar</string>
+    <string name="skip">Pular</string>
+    <string name="save">Salvar</string>
+    <string name="create">Novo caderno</string>
+    <string name="language">Idioma</string>
+    <string name="theme">Tema</string>
+    <string name="text">Texto</string>
+    <string name="cells">Células</string>
+</resources>

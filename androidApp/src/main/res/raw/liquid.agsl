@@ -1,0 +1,77 @@
+// LiquidRefractiveGlass.agsl — Android 13+ (API 33+) RuntimeShader
+uniform shader backdrop;
+uniform float2 resolution;         // Container size in px
+uniform float4 cornerRadii;        // Squircle corner radius in px
+uniform float refractionIndex;     // Optical bend strength (0.04..0.14, default 0.088)
+uniform float chromaticAberration; // RGB edge dispersion (0.002..0.008, default 0.0045)
+uniform float edgeBevelWidth;      // Physical bevel rim thickness in px (14.0..28.0)
+uniform float2 lightDir;           // Normalized light vector (base top-left + smoothed gyro tilt)
+uniform float2 touchPos;           // Finger contact point in px
+uniform float touchRipple;         // Animated ripple envelope (0.0..1.0)
+uniform half4 glassTint;           // Ultra-subtle optical tint (alpha 0.08..0.22 dark, 0.52..0.72 light)
+uniform float noiseIntensity;      // Anti-banding micro-grain (0.014)
+
+float sdSquircleBox(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + float2(r);
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+
+float hash12(float2 p) {
+    float3 p3 = fract(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+half4 main(float2 fragCoord) {
+    float2 halfSize = resolution * 0.5;
+    float2 centered = fragCoord - halfSize;
+    float radius = min(cornerRadii.x, min(halfSize.x, halfSize.y));
+
+    float dist = sdSquircleBox(centered, halfSize, radius);
+    if (dist > 0.0) {
+        return half4(0.0);
+    }
+
+    // Bevel normal vector pointing outward along the curved glass rim
+    float bevelFactor = smoothstep(-edgeBevelWidth, 0.0, dist);
+    float2 eps = float2(1.0, 0.0);
+    float2 grad = normalize(float2(
+        sdSquircleBox(centered + eps.xy, halfSize, radius) - sdSquircleBox(centered - eps.xy, halfSize, radius),
+        sdSquircleBox(centered + eps.yx, halfSize, radius) - sdSquircleBox(centered - eps.yx, halfSize, radius)
+    ) + float2(0.0001));
+
+    // Interactive liquid ripple radiating from finger touch point
+    float2 toTouch = fragCoord - touchPos;
+    float touchDist = length(toTouch);
+    float rippleWave = sin(touchDist * 0.08 - touchRipple * 12.0) * exp(-touchDist * 0.012) * touchRipple;
+    float2 rippleOffset = normalize(toTouch + float2(0.001)) * rippleWave * 6.0;
+
+    // Snell-inspired edge lens displacement
+    float lensCurve = pow(bevelFactor, 1.85) * edgeBevelWidth * refractionIndex;
+    float2 refractOffset = -grad * lensCurve * 18.0 + rippleOffset;
+
+    // Chromatic dispersion (subtle R/G/B separation on beveled edges)
+    float disp = chromaticAberration * bevelFactor * 22.0;
+    float2 uvR = clamp(fragCoord + refractOffset + grad * disp, float2(0.0), resolution);
+    float2 uvG = clamp(fragCoord + refractOffset, float2(0.0), resolution);
+    float2 uvB = clamp(fragCoord + refractOffset - grad * disp, float2(0.0), resolution);
+
+    half3 refracted = half3(
+        backdrop.eval(uvR).r,
+        backdrop.eval(uvG).g,
+        backdrop.eval(uvB).b
+    );
+
+    // Directional Fresnel specular rim + secondary caustic counter-rim
+    float rimMask = smoothstep(-3.2, -0.4, dist);
+    float lightAlign = max(dot(grad, normalize(lightDir)), 0.0);
+    float counterAlign = max(dot(grad, -normalize(lightDir)), 0.0) * 0.35;
+    half specular = half(pow(lightAlign, 2.2) * rimMask * 0.68 + counterAlign * rimMask * 0.24);
+    half innerDepth = half(pow(bevelFactor, 3.0) * (0.11 + 0.14 * lightAlign));
+
+    // Final composite + anti-banding dither + 1px smooth AA edge
+    half3 rgb = mix(refracted, glassTint.rgb, glassTint.a) + half3(specular + innerDepth);
+    rgb += half3((hash12(fragCoord) - 0.5) * noiseIntensity);
+    half alpha = half(1.0 - smoothstep(-1.25, 0.0, dist));
+    return half4(clamp(rgb, 0.0, 1.0) * alpha, alpha);
+}

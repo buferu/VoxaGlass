@@ -1,0 +1,19 @@
+<resources>
+    <string name="choose">言語を選択</string>
+    <string name="subtitle">設定からいつでも変更できます。</string>
+    <string name="onward">続ける</string>
+    <string name="notebooks">ノート</string>
+    <string name="prompter">プロンプター</string>
+    <string name="catalog">カタログ</string>
+    <string name="settings">設定</string>
+    <string name="voices">音声</string>
+    <string name="scripts">台本</string>
+    <string name="search">検索</string>
+    <string name="skip">スキップ</string>
+    <string name="save">保存</string>
+    <string name="create">新規ノート</string>
+    <string name="language">言語</string>
+    <string name="theme">テーマ</string>
+    <string name="text">テキスト</string>
+    <string name="cells">セル</string>
+</resources>

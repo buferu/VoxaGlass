@@ -1,0 +1,19 @@
+<resources>
+    <string name="choose">언어 선택</string>
+    <string name="subtitle">설정에서 언제든지 변경할 수 있습니다.</string>
+    <string name="onward">계속</string>
+    <string name="notebooks">노트</string>
+    <string name="prompter">프롬프터</string>
+    <string name="catalog">카탈로그</string>
+    <string name="settings">설정</string>
+    <string name="voices">음성</string>
+    <string name="scripts">대본</string>
+    <string name="search">검색</string>
+    <string name="skip">건너뛰기</string>
+    <string name="save">저장</string>
+    <string name="create">새 노트</string>
+    <string name="language">언어</string>
+    <string name="theme">테마</string>
+    <string name="text">텍스트</string>
+    <string name="cells">셀</string>
+</resources>
