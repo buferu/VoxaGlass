@@ -58,22 +58,51 @@ class WordTest {
         assertEquals(ResolvedTextDirection.Rtl, results.first().getParagraphDirection(sample.lastIndex))
     }
 
-    @Test fun closingRailKeepsReaderUsable() {
+    @Test fun blankAndBatch() {
         val vm = ViewModelProvider(compose.activity)[Studio::class.java]
         compose.waitUntil(20000) { vm.loaded }
-        val script = Book("Take", listOf(Cell("Read this again.")))
         compose.runOnIdle {
-            vm.books = listOf(script)
             vm.stage = 4
             vm.lang = "en"
-            vm.open(script)
+            vm.newBlank("New take")
+            assertTrue(vm.book!!.cells.isEmpty())
         }
-        repeat(2) { side ->
-            compose.runOnIdle { vm.left = side == 1; vm.rail = true }
-            compose.onNodeWithContentDescription("Close").performClick()
-            compose.waitForIdle()
-            compose.onNodeWithText("Read this again.").assertIsDisplayed()
-            compose.runOnIdle { assertFalse(vm.rail) }
+        compose.onNodeWithText("Add cell").assertIsDisplayed()
+        compose.runOnIdle { vm.edit(listOf(Cell("One"), Cell("Two", note = "keep"))) }
+        compose.onNodeWithContentDescription("Select cells").performClick()
+        compose.onNodeWithText("Select all").performClick()
+        compose.onNodeWithText("Edit selected · 2").performClick()
+        compose.onNodeWithText("Pause after").performClick()
+        compose.onNodeWithText("+50").performClick()
+        compose.onNodeWithText("Apply · 2").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertTrue(vm.selection.isEmpty())
+            assertEquals("keep", vm.book!!.cells.last().note)
+            assertTrue(vm.book!!.cells.all { it.pause == Cell("Test").pause + 50 })
+        }
+    }
+
+    @Test fun switchingInPlayerOverridesTheCurrentRole() {
+        val vm = ViewModelProvider(compose.activity)[Studio::class.java]
+        compose.waitUntil(20000) { vm.loaded }
+        val script = Book("Сцена", listOf(Cell("Начинаем новый выпуск.", voice = "ru_RU-dmitri")))
+        compose.runOnIdle {
+            vm.stage = 4
+            vm.lang = "ru"
+            vm.books = listOf(script)
+            vm.open(script)
+            vm.play(script)
+            vm.openVoices(true)
+        }
+        compose.onNodeWithText("Денис").performClick()
+        compose.waitUntil(60000) { vm.speech.renderedVoice == "ru_RU-denis" && vm.time > 0 }
+        compose.runOnIdle {
+            assertEquals(Sheet.Player, vm.sheet)
+            assertEquals("ru_RU-denis", vm.currentVoice()?.key)
+            assertEquals("ru_RU-denis", vm.active?.voice)
+            assertEquals("", vm.book!!.cells.single().voice)
+            assertFalse(vm.auto)
+            vm.stop()
         }
     }
 }

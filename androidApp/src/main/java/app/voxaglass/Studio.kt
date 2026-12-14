@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.*
 
 enum class Sheet {
-    Add, New, Edit, Details, Tools, Word, Voice, Speed, Player, Export, Language, Themes,
+    Add, New, Edit, Batch, Details, Tools, Word, Voice, Speed, Player, Export, Language, Themes,
     History, Source, Script, Folder, Dictionary, Find, ImportUrl, Sleep, Sound, None
 }
 
@@ -32,7 +32,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     var stage by mutableIntStateOf(if (prefs.contains("lang")) 4 else 0)
     var theme by mutableIntStateOf(prefs.getInt("theme", 0))
     var profile by mutableIntStateOf(prefs.getInt("profile", 1))
-    var left by mutableStateOf(prefs.getBoolean("left", false))
+    var selection by mutableStateOf<Set<String>>(emptySet())
     var haptic by mutableStateOf(prefs.getBoolean("haptic", true))
     var contrast by mutableStateOf(prefs.getBoolean("contrast", false))
     var voice by mutableStateOf(prefs.getString("voice", null) ?: if (ru) voices[0].key else voices[3].key)
@@ -42,7 +42,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     var line by mutableFloatStateOf(prefs.getFloat("line", 1.4f))
     var mirror by mutableStateOf(false)
     var zen by mutableStateOf(false)
-    var rail by mutableStateOf(false)
+    var returnToPlayer by mutableStateOf(false)
+    var refreshRunning by mutableStateOf(false)
+    var catalogStatus by mutableStateOf("")
     var tab by mutableIntStateOf(0)
     var sheet by mutableStateOf(Sheet.None)
     var books by mutableStateOf<List<Book>>(emptyList())
@@ -96,6 +98,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
     private val controller get() = session.value
     private var playingJob: Job? = null
+    private var singleCell = false
+    private var preparingPaused = false
     private var sleepJob: Job? = null
     var sleep by mutableIntStateOf(0)
     var active by mutableStateOf<Book?>(null)
@@ -127,7 +131,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 books = withContext(store) { repo.all() }
                 if (book == null) currentId = books.firstOrNull { it.deleted == 0L && !it.archived }?.id
                 speed = book?.speed ?: 1f
-                voicesList = voices + withContext(store) { installed(app) }
+                setProfiles(withContext(store) { studioProfiles(app) + installed(app) })
                 catalog = withContext(store) { sources.flatMap { sourceIndex(app, it, true) } }
                 loaded = true
             }.onFailure { library.completeExceptionally(it); fail(it) }
@@ -141,7 +145,6 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             putString("voice", voice)
             putBoolean("auto", auto)
             putInt("theme", theme)
-            putBoolean("left", left)
             putInt("font", font)
             putInt("size", size)
             putFloat("line", line)
@@ -177,7 +180,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     fun open(b: Book) {
         if (active?.id != b.id) stop()
         currentId = b.id
+        zen = false
         speed = b.speed
+        selection = emptySet()
         selected = 0
         index = 0
         tab = 1
@@ -205,8 +210,75 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         val b = book ?: return
         stop()
         save(b.copy(cells = cells))
-        selected = selected.coerceIn(cells.indices)
+        selection = emptySet()
+        if (cells.isEmpty()) zen = false
+        selected = selected.coerceIn(0, cells.lastIndex.coerceAtLeast(0))
         sheet = Sheet.None
+    }
+
+    private fun setProfiles(list: List<Voice>) {
+        voicesList = list.distinctBy { it.key }
+        speech.profiles = voicesList
+    }
+
+    private var lastRefresh = 0L
+    fun syncProfiles(force: Boolean = false) {
+        if (refreshRunning || !loaded || (!force && System.currentTimeMillis() - lastRefresh < 900000)) return
+        refreshRunning = true
+        viewModelScope.launch {
+            try {
+                setProfiles(withContext(Dispatchers.IO) { refreshStudio(app) + installed(app) })
+                lastRefresh = System.currentTimeMillis()
+                catalogStatus = "GitHub"
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                catalogStatus = t("Offline", "Локально")
+            } finally { refreshRunning = false }
+        }
+    }
+
+    fun currentVoice(b: Book? = book): Voice? {
+        val c = b?.cells?.getOrNull(index)
+        val chosen = b?.voice.orEmpty().ifEmpty { voice }
+        val id = c?.voice.orEmpty().ifEmpty { voiceFor(c?.text.orEmpty(), chosen, auto) }
+        return voicesList.find { it.key == id }
+    }
+
+    fun openVoices(playerContext: Boolean) {
+        returnToPlayer = playerContext
+        sheet = Sheet.Voice
+    }
+
+    fun dismissPanel() {
+        sheet = if (sheet == Sheet.Voice && returnToPlayer) Sheet.Player else Sheet.None
+        returnToPlayer = false
+    }
+
+    fun chooseVoice(v: Voice?, fromPlayer: Boolean = false) {
+        val b = book
+        val at = index
+        val start = word.coerceAtLeast(0)
+        val resume = active?.id == b?.id && active != null &&
+            (if (loading) !preparingPaused else player?.playWhenReady == true && word >= 0)
+        val paused = active != null && active?.id == b?.id && !resume && word >= 0
+        stop()
+        auto = v == null
+        if (v != null) voice = v.key
+        persist()
+        if (b != null) {
+            val next = b.withReadingVoice(voice, at, fromPlayer || resume || paused)
+            if (next != b) save(next)
+            index = at.coerceIn(0, b.cells.lastIndex.coerceAtLeast(0))
+            if (resume || paused) play(next, index, start, single = singleCell, startPaused = paused)
+        }
+    }
+
+    fun newBlank(title: String = "") {
+        activeFilter = ""
+        query("")
+        val name = title.trim().ifEmpty { t("Notebook", "Блокнот") + " " + (books.size + 1) }
+        save(Book(name, emptyList()), true)
+        draft = ""
     }
 
     fun stop() {
@@ -223,10 +295,14 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         clips.clear()
     }
 
-    fun play(b: Book? = book, cell: Int = 0, from: Int = 0, single: Boolean = false) {
-        if (b == null) return
+    fun play(b: Book? = book, cell: Int = 0, from: Int = 0, single: Boolean = false, startPaused: Boolean = false) {
+        if (b == null || b.cells.isEmpty()) return
         stop()
+        val chosen = voice
+        val detect = auto
         active = b
+        singleCell = single
+        preparingPaused = startPaused
         index = cell
         word = from
         speed = b.speed
@@ -243,7 +319,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 var complete = false
                 launch {
                     for ((i, part) in parts.withIndex()) {
-                        val clip = speech.render(b, part, voice, auto)
+                        val clip = speech.render(b, part, chosen, detect)
                         ensureActive()
                         rtf = speech.rtf
                         offsets[i + 1] = offsets[i] + clip.duration
@@ -254,7 +330,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                             p.seekTo(i, 0)
                             p.setPlaybackSpeed(speed)
                             p.prepare()
-                            p.play()
+                            if (i == 0 && startPaused) p.pause() else p.play()
                         }
                         if (i == 0) loading = false
                     }
@@ -354,7 +430,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 val result = withContext(Dispatchers.IO) { importFile(app, uri) }
                 when (result) {
                     is Book -> save(result.copy(id = newId(), deleted = 0L, archived = false), true)
-                    is Voice -> { voicesList = voices + withContext(Dispatchers.IO) { installed(app) }; sheet = Sheet.Voice }
+                    is Voice -> { setProfiles(withContext(Dispatchers.IO) { studioProfiles(app) + installed(app) }); sheet = Sheet.Voice }
                     is String -> { draft = result; sheet = Sheet.New }
                 }
             }.onFailure(::fail)

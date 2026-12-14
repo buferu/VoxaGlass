@@ -9,6 +9,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -119,10 +120,11 @@ fun Glass(
     val bg = LocalBackdrop.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .96f else 1f, spring(.7f, 900f), label = "press")
+    val hovered by source.collectIsHoveredAsState()
+    val scale by animateFloatAsState(if (pressed) .96f else if (hovered) 1.012f else 1f, spring(.7f, 900f), label = "press")
     val shape = RoundedCornerShape(radius.dp)
     val optics = Build.VERSION.SDK_INT >= 33 && vm.profile != 2 && !vm.contrast
-    val lens = if (Build.VERSION.SDK_INT >= 33 && optics) remember(vm) { Lens(vm.lensSource) } else null
+    val lens = if (Build.VERSION.SDK_INT >= 33 && optics && bg != null) remember(vm) { Lens(vm.lensSource) } else null
     var pos by remember { mutableStateOf(Offset.Zero) }
     val edge = if (picked) Brush.linearGradient(listOf(c.accent, c.accent.copy(alpha = .65f)))
     else Brush.linearGradient(listOf(c.ink.copy(alpha = .28f), c.ink.copy(alpha = .045f), c.ink.copy(alpha = .14f)))
@@ -149,7 +151,9 @@ fun Glass(
             c.light -> Color.White.copy(.32f)
             else -> Color(0xffbadaff).copy(if (optics) .018f else .075f)
         }
-        Box(Modifier.matchParentSize().background(tone).background(Brush.verticalGradient(
+        val tint = androidx.compose.animation.animateColorAsState(tone,
+            androidx.compose.animation.core.tween(165), label = "selection")
+        Box(Modifier.matchParentSize().drawBehind { drawRect(tint.value) }.background(Brush.verticalGradient(
             listOf(Color.White.copy(if (c.light) .21f else .05f), Color.Transparent, c.accent.copy(.024f)))))
         content()
     }
@@ -169,6 +173,7 @@ fun Txt(
 }
 
 enum class Glyph(val svg: String) {
+    Select("M8 3H5Q3 3 3 5V19Q3 21 5 21H19Q21 21 21 19V12M8 11L12 15L21 4"),
     Books("M5 3H18Q20 3 20 5V21H6Q3 21 3 18V6Q3 3 5 3ZM3 18Q3 15 6 15H20M8 3V15"),
     Wave("M2 10V14M6 6V18M10 3V21M14 8V16M18 5V19M22 10V14"),
     Catalog("M12 2L22 7L12 12L2 7ZM2 12L12 17L22 12M2 17L12 22L22 17"),
@@ -213,9 +218,14 @@ fun Tool(g: Glyph, label: String, color: Color = colors.ink, mod: Modifier = Mod
 @Composable
 fun Action(label: String, mod: Modifier = Modifier, icon: Glyph? = null, click: () -> Unit) {
     val c = colors
-    Box(mod.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(32.dp)).background(c.action)
+    val interaction = remember { MutableInteractionSource() }
+    val down by interaction.collectIsPressedAsState()
+    val hover by interaction.collectIsHoveredAsState()
+    val scale = animateFloatAsState(if (down) .968f else if (hover) 1.01f else 1f,
+        spring(.76f, 850f), label = "action")
+    Box(mod.graphicsLayer { scaleX = scale.value; scaleY = scale.value }.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(32.dp)).background(c.action)
         .background(Brush.verticalGradient(listOf(Color.White.copy(.18f), Color.Transparent)))
-        .clickable(role = Role.Button, onClick = click).padding(horizontal = 24.dp, vertical = 13.dp)) {
+        .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = click).padding(horizontal = 24.dp, vertical = 13.dp)) {
         Txt(label, 17, c.onAccent, true, Modifier.align(Alignment.Center).padding(horizontal = if (icon == null) 0.dp else 22.dp), true)
         if (icon != null) Box(Modifier.align(Alignment.CenterEnd)) { IconArt(icon, c.onAccent) }
     }

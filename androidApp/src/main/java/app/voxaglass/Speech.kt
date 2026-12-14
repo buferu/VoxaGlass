@@ -34,7 +34,8 @@ class PlaybackService : MediaSessionService() {
     }
 }
 
-data class Voice(val key: String, val en: String, val ru: String, val art: Int, val speaker: Int = 0)
+data class Voice(val key: String, val en: String, val ru: String, val art: Int, val speaker: Int = 0,
+    val model: String = key, val portrait: Int = -1, val pitch: Float = 0f, val tempo: Float = 1f)
 val voices = listOf(
     Voice("ru_RU-dmitri", "Dmitri", "Дмитрий", R.drawable.prism),
     Voice("ru_RU-denis", "Denis", "Денис", R.drawable.mint),
@@ -71,6 +72,9 @@ fun ByteArray.sha256() = MessageDigest.getInstance("SHA-256").digest(this).joinT
 class Speech(private val context: Context) {
     @Volatile var sound = Sound()
     private val lock = Mutex()
+    @Volatile var profiles: List<Voice> = voices
+    @Volatile var renderedVoice = ""
+        private set
     private var current = ""
     private var engine: OfflineTts? = null
     private val clips = LinkedHashMap<String, Clip>(32, .75f, true)
@@ -126,16 +130,19 @@ class Speech(private val context: Context) {
                 val key = cell.voice.ifEmpty { voiceFor(part.text, book.voice.ifEmpty { default }, auto) }
                 val line = spokenText(part.text, book.rules)
                 val dsp = sound
-                val sig = listOf(key, line, part, cell.speed, cell.pitch, cell.gain, speed, dsp).toString().toByteArray().sha256()
-                clips[sig]?.takeIf { it.file.isFile }?.let { return@withLock it }
-                val tts = model(key)
+                val profile = profiles.firstOrNull { it.key == key }
+                val sig = listOf(key, profile, line, part, cell.speed, cell.pitch, cell.gain, speed, dsp).toString().toByteArray().sha256()
+                clips[sig]?.takeIf { it.file.isFile }?.let { renderedVoice = key; return@withLock it }
+                val tts = model(profile?.model ?: key)
                 val started = System.nanoTime()
-                val factor = (cell.speed * speed).coerceIn(.1f, 5f)
+                val factor = (cell.speed * speed * (profile?.tempo ?: 1f)).coerceIn(.1f, 5f)
                 val neural = factor.coerceIn(.65f, 1.65f)
-                val sid = voices.find { it.key == key }?.speaker ?: 0
+                val sid = profile?.speaker ?: 0
                 val result = tts.generate(line, sid, neural)
                 check(result.samples.isNotEmpty() && result.sampleRate > 0)
-                val samples = process(result.samples, result.sampleRate, factor / neural, cell)
+                currentCoroutineContext().ensureActive()
+                val tuned = cell.copy(pitch = (cell.pitch + (profile?.pitch ?: 0f)).coerceIn(-12f, 12f))
+                val samples = process(result.samples, result.sampleRate, factor / neural, tuned)
                 dsp.apply(samples)
                 rtf = (System.nanoTime() - started) * RATE / 1e9 / samples.size
                 val head = part.pre * RATE / 1000
@@ -156,6 +163,7 @@ class Speech(private val context: Context) {
                     out.write(ByteArray(2 * (total - head - samples.size)))
                 }
                 Clip(target, timed, (total * 1000L / RATE).toInt(), part, spectrum(samples)).also {
+                    renderedVoice = key
                     clips[sig] = it
                     if (clips.size > 80) clips.remove(clips.keys.first())
                 }

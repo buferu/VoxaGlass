@@ -13,4 +13,4 @@ $results = & $adb -s $Serial shell am instrument -w "$pkg.test/androidx.test.run
 $results | Set-Content "$target/tests.txt"
 $results
 & $adb -s $Serial pull "/sdcard/Android/data/$pkg/files/qa" $target
-if ($LASTEXITCODE -ne 0 -or !($results -match 'OK \(6 tests\)')) { throw 'Device suite did not pass' }
+if ($LASTEXITCODE -ne 0 -or !($results -match 'OK \(7 tests\)')) { throw 'Device suite did not pass' }

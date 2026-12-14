@@ -108,28 +108,42 @@ fun Studio.Prompter() {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        if (!zen && !playing) {
+        if (selection.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Tool(Glyph.Close, t("Cancel", "Отмена")) { selection = emptySet() }
+                Txt("${selection.size} / ${b.cells.size}", 18, bold = true, mod = Modifier.weight(1f))
+                Pill(t("Select all", "Выбрать все"), selection.size == b.cells.size) {
+                    selection = b.cells.map { it.id }.toSet()
+                }
+            }
+        } else if (!zen && !playing) {
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tool(Glyph.Back, s(R.string.notebooks)) { tab = 0 }
                 Txt(b.title, 19, bold = true, mod = Modifier.weight(1f).clickable { sheet = Sheet.Details }, lines = 1)
-                Tool(Glyph.Send, t("Export", "Экспорт"), colors.accent) { sheet = Sheet.Export }
+                if (b.cells.isNotEmpty()) Tool(Glyph.Send, t("Export", "Экспорт"), colors.accent) { sheet = Sheet.Export }
                 Tool(Glyph.More, t("Tools", "Инструменты")) { sheet = Sheet.Tools }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
+                if (b.cells.isEmpty()) return@Row
                 Pill(s(R.string.text), b.continuous) { save(b.copy(continuous = true)) }
                 Pill(s(R.string.cells), !b.continuous) { save(b.copy(continuous = false)) }
                 Spacer(Modifier.weight(1f))
+                Tool(Glyph.Select, t("Select cells", "Выбрать ячейки")) { startSelection(b) }
                 Tool(Glyph.Expand, t("Focus", "Без панелей")) { zen = true }
             }
         }
-        val railWidth = 114.dp
-        val motion by animateDpAsState(if (rail) railWidth else 0.dp,
-            spring(Spring.DampingRatioNoBouncy, 340f), label = "rail")
-        // A direction change can carry spring velocity beyond a layout bound.
-        val inset = motion.coerceIn(0.dp, railWidth)
-        LazyColumn(Modifier.fillMaxSize().padding(start = if (left) inset else 0.dp, end = if (left) 0.dp else inset)
-            .graphicsLayer { scaleX = if (mirror) -1f else 1f }
+        if (b.cells.isEmpty()) {
+            Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
+                Art(R.drawable.pages, 138)
+                Txt(t("Start a new script", "Первая реплика"), 24, bold = true)
+                Spacer(Modifier.height(18.dp))
+                Action(t("Add cell", "Добавить ячейку"), icon = Glyph.Add) { selected = 0; sheet = Sheet.Add }
+            }
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize()
+            .graphicsLayer { scaleX = if (mirror && selection.isEmpty()) -1f else 1f }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -145,13 +159,14 @@ fun Studio.Prompter() {
                             e.changes.forEach { it.consume() }
                         }
                     } while (e.changes.any { it.pressed })
-                    if (two && abs(zoom - 1f) < .035f) toggle()
+                    if (two && selection.isEmpty() && abs(zoom - 1f) < .035f) toggle()
                     if (two) persist()
                 }
             }, state, contentPadding = PaddingValues(top = 8.dp, bottom = 135.dp),
             verticalArrangement = Arrangement.spacedBy(if (zen || b.continuous) 22.dp else 14.dp)) {
             itemsIndexed(b.cells, key = { _, c -> c.id }) { i, c ->
-                if (b.continuous || zen || rail) Words(c, i, b)
+                if (selection.isNotEmpty()) SelectableCell(c, i)
+                else if (b.continuous || zen) Words(c, i, b)
                 else {
                     val live = active?.id == b.id && index == i && word >= 0
                     var drag by remember { mutableFloatStateOf(0f) }
@@ -165,9 +180,11 @@ fun Studio.Prompter() {
                         }, picked = live) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 7.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Txt((i + 1).toString().padStart(2, '0'), 14, colors.accent, true)
+                                Txt((i + 1).toString().padStart(2, '0'), 14, colors.accent, true,
+                                    Modifier.clickable { startSelection(b, i) }.padding(vertical = 12.dp))
                                 Tool(Glyph.Play, t("Play cell", "Читать ячейку"), colors.accent) { play(b, i, single = true) }
-                                val v = voicesList.find { it.key == c.voice.ifEmpty { b.voice.ifEmpty { voice } } }
+                                val role = c.voice.ifEmpty { voiceFor(c.text, b.voice.ifEmpty { voice }, auto) }
+                                val v = voicesList.find { it.key == role }
                                 Txt((v?.let(::label) ?: "") + if (c.speed != 1f) " · " + c.speed.rate() else "",
                                     13, colors.sub, mod = Modifier.weight(1f), lines = 1)
                                 if (b.cells.size > 1) {
@@ -204,7 +221,7 @@ fun Studio.Prompter() {
                     }
                 }
             }
-            item { Pill(t("Add cell", "Добавить ячейку"), mod = Modifier.fillMaxWidth()) { selected = b.cells.size; sheet = Sheet.Add } }
+            if (selection.isEmpty()) item { Pill(t("Add cell", "Добавить ячейку"), mod = Modifier.fillMaxWidth()) { selected = b.cells.size; sheet = Sheet.Add } }
         }
     }
 }
@@ -242,42 +259,18 @@ fun BoxScope.Dock() {
     val vm = LocalStudio.current
     with(vm) {
         val b = book ?: return
-        if (!zen) {
-            val side = if (left) Alignment.CenterStart else Alignment.CenterEnd
-            if (!rail) Box(Modifier.align(side).systemGestureExclusion().size(48.dp, 76.dp)
-                .semantics { contentDescription = t("Quick controls", "Быстрые настройки") }
-                .clickable { rail = !rail }.pointerInput(Unit) { detectHorizontalDragGestures { _, _ -> rail = true } }, side) {
-                Box(Modifier.size(6.dp, 76.dp).background(colors.accent.copy(.62f), CircleShape))
-            }
-            if (rail) Glass(Modifier.align(side).padding(10.dp).width(114.dp), 32, 3) {
-                Column(Modifier.padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Tool(Glyph.Close, t("Close", "Закрыть")) { rail = false }
-                    Speed()
-                    LiquidSlider(speed, { changeSpeed((it * 20).roundToInt() / 20f, false) }, valueRange = .1f..5f, onValueChangeFinished = { changeSpeed(speed) })
-                    if (b.cells.size > 1) {
-                        Txt(cellCount(index + 1, ru), 12, colors.sub)
-                        LiquidSlider(index.toFloat(), { index = it.roundToInt() }, valueRange = 0f..b.cells.lastIndex.toFloat(),
-                            onValueChangeFinished = { play(b, index) })
-                    }
-                    Row {
-                        listOf(-2, 2).forEach { n ->
-                            Txt(if (n < 0) "A−" else "A+", 18, bold = true, mod = Modifier.weight(1f)
-                                .clickable { size = (size + n).coerceIn(16, 48); persist() }.padding(vertical = 14.dp), center = true)
-                        }
-                    }
-                    Tool(Glyph.Expand, t("Focus", "Без панелей")) { zen = true; rail = false }
-                }
-            }
-        }
         Glass(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).widthIn(max = 510.dp)
-            .pointerInput(Unit) { detectVerticalDragGestures { _, y -> if (y < -8f) sheet = Sheet.Player } }, 36, 2) {
-            if (zen) Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            .pointerInput(Unit) { detectVerticalDragGestures { _, y -> if (y < -8f && selection.isEmpty()) sheet = Sheet.Player } }, 36, 2) {
+            if (selection.isNotEmpty()) {
+                Action(t("Edit selected", "Изменить выбранные") + " · " + selection.size, icon = Glyph.Edit) {
+                    sheet = Sheet.Batch
+                }
+            } else if (zen) Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 PlayButton(48)
                 Tool(Glyph.Close, t("Show controls", "Показать панели")) { zen = false }
             } else Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-                    val art = voicesList.find { it.key == voice }?.art ?: R.drawable.globe
-                    Art(art, 48, Modifier.clip(CircleShape).clickable { sheet = Sheet.Voice }.semantics { contentDescription = t("Voice", "Голос") })
+                    Portrait(currentVoice(b), 48, Modifier.clip(CircleShape).clickable { openVoices(true) }.semantics { contentDescription = t("Voice", "Голос") })
                     Tool(Glyph.Prev, t("Previous", "Назад")) { if (index > 0) play(b, index - 1) else seek(0) }
                     PlayButton()
                     Tool(Glyph.Skip, t("Next", "Дальше")) { if (index < b.cells.lastIndex) play(b, index + 1) else seek(time + 5000) }

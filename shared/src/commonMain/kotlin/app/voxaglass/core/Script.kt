@@ -59,7 +59,7 @@ data class Book(
     }
 
     fun validate(): Book {
-        require(title.isNotBlank() && cells.size in 1..10000)
+        require(title.isNotBlank() && cells.size in 0..10000)
         require(speed in .1f..5f && cells.distinctBy { it.id }.size == cells.size)
         require(cells.all {
             it.speed in .1f..5f && it.gain in -24f..12f && it.pitch in -12f..12f &&

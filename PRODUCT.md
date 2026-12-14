@@ -16,7 +16,7 @@ Presenters, students and narrators rehearse scripts and record takes. One hand m
 
 ## Workflow
 
-Choose the interface language. Listen to a sample. Write or import a notebook. Edit cells and silent cues, tap any word to start, adjust pacing and share a recording or a portable project.
+Choose the interface language. Listen to a sample. Write or import a notebook. Select one or more cells to adjust pauses, voices and silent cues, tap any word to start, adjust pacing and share a recording or a portable project.
 
 ## Constraints
 

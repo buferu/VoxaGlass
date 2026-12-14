@@ -3,6 +3,25 @@ package app.voxaglass.core
 import kotlin.test.*
 
 class ScriptTest {
+    @Test fun selectiveChangesPreserveOtherRolesAndFields() {
+        val first = Cell("Take one", voice = "en_US-hana", note = "soft")
+        val second = Cell("Two", voice = "en_US-jade")
+        val third = Cell("Take three", gain = -2f)
+        val blank = Book("Scene", emptyList()).validate()
+        val scene = blank.copy(cells = listOf(first, second, third))
+        val ids = setOf(first.id, third.id)
+        val result = scene.updateCells(ids, CellChanges(find = "Take", replacement = "Cut", after = 173, before = 60000))
+        assertEquals(first.copy(text = "Cut one", pause = 173, before = 60000), result.cells.first())
+        assertEquals(second, result.cells[1])
+        assertEquals(-2f, result.cells.last().gain)
+        assertFailsWith<IllegalArgumentException> { scene.updateCells(ids, CellChanges(after = -1)) }
+        assertFailsWith<IllegalArgumentException> { scene.updateCells(ids, CellChanges(text = " ")) }
+        val switched = scene.withReadingVoice("en_US-ljspeech", 0, true)
+        assertEquals("", switched.cells.first().voice)
+        assertEquals(second, switched.cells[1])
+        assertEquals(first, scene.withReadingVoice("en_US-ljspeech", 0, false).cells.first())
+    }
+
     @Test
     fun russianCount() {
         assertEquals(listOf("1 ячейка", "2 ячейки", "5 ячеек", "11 ячеек", "14 ячеек", "21 ячейка"),

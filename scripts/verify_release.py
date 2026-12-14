@@ -22,6 +22,7 @@ for line in sums:
     prefix = "base/" if variant == ".aab" else ""
     with zipfile.ZipFile(path) as archive:
         assert archive.testzip() is None
+        assert archive.read(prefix + "assets/bank.json") == Path("catalog/studio/bank.json").read_bytes()
         files = set(archive.namelist())
         libs = {f.split("/")[-2] for f in files if f.endswith("/libsherpa-onnx-jni.so")}
         assert libs == ({"arm64-v8a"} if variant == "arm64-v8a.apk" else abis), libs

@@ -1,0 +1,44 @@
+name: Ошибка в VoxaGlass
+description: Воспроизведение, интерфейс, импорт и экспорт на Android
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Устройство и сборка
+      description: Укажите модель, версию Android, номер версии VoxaGlass и тип APK.
+      placeholder: Pixel 7, Android 15, 0.2.0-alpha.1, arm64-v8a
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Где произошла ошибка
+      options:
+        - Запуск и выбор языка
+        - Блокноты, история и импорт
+        - Ячейки, текст и массовая правка
+        - Голоса и каталог
+        - Плеер, скорость и звук
+        - Экспорт и субтитры
+        - Настройки, тема и доступность
+        - Другая часть приложения
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как воспроизвести
+      description: Для ошибки озвучки укажите голос, язык фразы и скорость. Для ошибки вёрстки укажите тему, язык интерфейса и масштаб текста.
+      placeholder: |
+        1. В каталоге текстов открыть «Вечерний эфир».
+        2. Добавить сценарий в блокноты.
+        3. Коснуться пятого слова второй реплики.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Что произошло и что ожидалось
+      description: По возможности укажите частоту повторения. Используйте вымышленную фразу и уберите из вложений личные записи, пути и токены.
+    validations:
+      required: true

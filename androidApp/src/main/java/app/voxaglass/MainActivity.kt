@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (!pip) CompositionLocalProvider(LocalBackdrop provides content) {
                             if (vm.stage == 4 && !vm.zen && vm.tab != 1) vm.Navigation(Modifier.align(Alignment.BottomCenter))
-                            if (vm.stage == 4 && vm.tab == 1 && vm.book != null) Dock()
+                            if (vm.stage == 4 && vm.tab == 1 && vm.book?.cells?.isNotEmpty() == true) Dock()
                             if (vm.sheet != Sheet.None) vm.Panel {
                                 if (packageManager.hasSystemFeature("android.software.picture_in_picture")) {
                                     vm.sheet = Sheet.None
@@ -101,10 +101,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            BackHandler(vm.sheet != Sheet.None || vm.rail || vm.zen || vm.tab != 0 || vm.stage in 1..3) {
+            BackHandler(vm.sheet != Sheet.None || vm.selection.isNotEmpty() || vm.zen || vm.tab != 0 || vm.stage in 1..3) {
                 when {
-                    vm.sheet != Sheet.None -> vm.sheet = Sheet.None
-                    vm.rail -> vm.rail = false
+                    vm.sheet != Sheet.None -> vm.dismissPanel()
+                    vm.selection.isNotEmpty() -> vm.selection = emptySet()
                     vm.zen -> vm.zen = false
                     vm.stage in 1..3 -> vm.stage--
                     else -> vm.tab = 0
@@ -198,12 +198,8 @@ fun Studio.Introduction() {
                             Themes()
                         }
                         3 -> {
-                            Txt(t("Quick controls", "Быстрые настройки"), 27, bold = true)
-                            Txt(t("Choose which side opens the reading controls.", "С какой стороны удобнее открывать панель суфлёра?"), color = colors.sub, center = true)
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Pill(t("Left", "Слева"), left) { left = true }
-                                Pill(t("Right", "Справа"), !left) { left = false }
-                            }
+                            Txt(t("Save your takes", "Куда сохранять записи"), 27, bold = true)
+                            Txt(t("Choose a folder now or when you export.", "Папку можно выбрать сейчас или при экспорте."), color = colors.sub, center = true)
                             FolderPicker()
                         }
                     }
@@ -269,11 +265,15 @@ fun Studio.FolderPicker() {
 fun Studio.Workspace() {
     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), Alignment.TopCenter) {
         Box(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 20.dp)) {
-            when (tab) {
+            key(tab) {
+                Box(Modifier.fillMaxSize().arrive()) {
+                    when (tab) {
                 0 -> LibraryScreen()
                 1 -> Prompter()
                 2 -> CatalogScreen()
                 3 -> Preferences()
+                    }
+                }
             }
         }
     }
@@ -293,7 +293,7 @@ fun Studio.Navigation(mod: Modifier) {
             detectVerticalDragGestures { _, amount -> if (amount < -6) sheet = Sheet.Player }
         }, 28, 2, action = { sheet = Sheet.Player }) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Art(voicesList.find { it.key == voice }?.art ?: R.drawable.globe, 52)
+                Portrait(currentVoice(), 52)
                 Txt(active?.title.orEmpty(), 15, bold = true, mod = Modifier.weight(1f), lines = 1)
                 PlayButton(44)
             }

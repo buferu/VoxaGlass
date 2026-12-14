@@ -47,8 +47,9 @@ fun Studio.Panel(pip: () -> Unit) {
         val uri = result.data?.data
         if (uri != null && b != null) export(uri, b, format)
     }
-    fun close() { sheet = Sheet.None }
+    fun close() = dismissPanel()
     val title = when (sheet) {
+        Sheet.Batch -> t("Edit selected", "Изменить выбранные") + " · " + selection.size
         Sheet.New -> s(R.string.create)
         Sheet.Folder -> t("Add a notebook", "Добавить блокнот")
         Sheet.Details -> t("Notebook", "Блокнот")
@@ -76,7 +77,7 @@ fun Studio.Panel(pip: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(.42f)).clickable(shade, null) { close() }
         .safeDrawingPadding().imePadding(), Alignment.BottomCenter) {
         key(sheet) {
-            Glass(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(10.dp)
+            Glass(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(10.dp).arrive(28)
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {},
                 radius = 30, z = 3) {
                 CompositionLocalProvider(LocalBackdrop provides null) {
@@ -87,10 +88,12 @@ fun Studio.Panel(pip: () -> Unit) {
                         }
                         Spacer(Modifier.height(9.dp))
                         if (sheet == Sheet.Language) LanguageList(Modifier.fillMaxHeight(.77f)) { lang = it; persist(); close() }
+                        else if (sheet == Sheet.Voice) VoicePicker()
                         else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             when (sheet) {
                                 Sheet.Folder -> {
+                                    RowAction(t("Empty notebook", "Пустой блокнот"), icon = Glyph.Books) { newBlank() }
                                     RowAction(s(R.string.create), icon = Glyph.Add) { draft = ""; sheet = Sheet.New }
                                     RowAction(t("Paste from clipboard", "Вставить из буфера"), icon = Glyph.Books) {
                                         val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
@@ -111,7 +114,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                         dialogueMode = !dialogueMode
                                     }
                                     Action(s(R.string.create)) {
-                                        if (body.isBlank()) message = t("Add a few words first", "Сначала введите текст")
+                                        if (body.isBlank()) newBlank(name)
                                         else {
                                             val cast = voices.filter { it.key.startsWith(if (ru) "ru" else "en") }.map { it.key }
                                             val cells = if (dialogueMode) dialogue(body, cast) else paragraphs(body)
@@ -139,11 +142,18 @@ fun Studio.Panel(pip: () -> Unit) {
                                         save(b.copy(deleted = System.currentTimeMillis())); tab = 0; close()
                                     }
                                 }
+                                Sheet.Batch -> if (b != null) BatchEditor(b)
                                 Sheet.Add, Sheet.Edit -> if (b != null) CellEditor(b, if (sheet == Sheet.Add) null else c)
                                 Sheet.Tools -> if (b != null) {
                                     Txt(cellCount(b.cells.size, ru) + "   ·   " + tokenize(b.text).size + t(" words", " сл.") + "   ·   ≈ " + b.duration.timer(), 14, colors.sub)
                                     RowAction(t("Notebook details", "Свойства блокнота"), icon = Glyph.Books) { sheet = Sheet.Details }
-                                    RowAction(t("Player", "Плеер"), icon = Glyph.Wave) { sheet = Sheet.Player }
+                                    if (b.cells.isNotEmpty()) {
+                                        RowAction(t("Select cells", "Выбрать ячейки"), icon = Glyph.Select) {
+                                            startSelection(b); close()
+                                        }
+                                        RowAction(t("Player", "Плеер"), icon = Glyph.Wave) { sheet = Sheet.Player }
+                                        ReadingControls(b)
+                                    }
                                     RowAction(t("Smart pacing", "Подобрать темп"), icon = Glyph.Tune) { sheet = Sheet.Speed }
                                     RowAction(t("Mirror", "Зеркальный режим"), if (mirror) "✓" else "", Glyph.Expand) { mirror = !mirror; close() }
                                     RowAction(t("Picture in picture", "Картинка в картинке"), icon = Glyph.Expand, click = pip)
@@ -171,6 +181,8 @@ fun Studio.Panel(pip: () -> Unit) {
                                 Sheet.Speed -> {
                                     var rate by rememberSaveable { mutableStateOf(String.format(Locale.US, "%.2f", speed)) }
                                     var seconds by rememberSaveable { mutableStateOf("") }
+                                    LiquidSlider(rate.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(.1f, 5f) ?: speed,
+                                        { rate = String.format(Locale.US, "%.2f", it) }, valueRange = .1f..5f)
                                     Field(rate, "0.10 – 5.00", numeric = true) { rate = it.replace(',', '.') }
                                     Strip { listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach {
                                         Pill(it.rate(), rate.toFloatOrNull() == it) { rate = it.toString() }
@@ -208,7 +220,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                                     .clip(RoundedCornerShape(8.dp))
                                                     .background(if (video.chroma) Color.Green else Color(0xff0f1d34)), Alignment.Center) {
                                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                        b.cells.first().words.take(3).forEachIndexed { i, token ->
+                                                        b.cells.firstOrNull()?.words.orEmpty().take(3).forEachIndexed { i, token ->
                                                             Txt(token.value, if (i == 1) 11 else 8,
                                                                 if (i == 1 && !video.chroma) Color(0xff6bffb8) else Color.White, true, lines = 1)
                                                         }
@@ -237,22 +249,6 @@ fun Studio.Panel(pip: () -> Unit) {
                                             putExtra(Intent.EXTRA_TITLE, b.title.take(65).replace('/', '-') + "." + format.name.lowercase())
                                             targetFolder?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(it)) }
                                         })
-                                    }
-                                }
-                                Sheet.Voice -> {
-                                    RowAction(t("Automatic RU / EN", "Автоматически RU / EN"), if (auto) "✓" else "") { auto = !auto; persist() }
-                                    voicesList.forEach { v ->
-                                        RowAction(label(v), if (voice == v.key) "✓" else v.key.take(2).uppercase(), Glyph.Wave) {
-                                            voice = v.key
-                                            auto = false
-                                            persist()
-                                            if (b != null) {
-                                                val next = b.copy(voice = v.key)
-                                                save(next)
-                                                if (playing) play(next, index, word.coerceAtLeast(0))
-                                            }
-                                            close()
-                                        }
                                     }
                                 }
                                 Sheet.History -> {
@@ -339,22 +335,23 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
     }
     Txt(t("Speed", "Скорость") + "   " + pace.rate())
     LiquidSlider(pace, { pace = it }, valueRange = .1f..5f)
-    Txt(t("Pause before", "Пауза до") + "   " + before + t(" ms", " мс"))
-    LiquidSlider(before.toFloat(), { before = (it / 50).roundToInt() * 50 }, valueRange = 0f..5000f)
-    Txt(t("Pause after", "Пауза после") + "   " + pause + t(" ms", " мс"))
-    LiquidSlider(pause.toFloat(), { pause = (it / 50).roundToInt() * 50 }, valueRange = 0f..5000f)
+    Milliseconds(t("Pause before", "Пауза до"), before) { before = it }
+    Milliseconds(t("Pause after", "Пауза после"), pause) { pause = it }
     Txt(t("Pitch", "Высота тона") + "   " + pitch.roundToInt())
     LiquidSlider(pitch, { pitch = it.roundToInt().toFloat() }, valueRange = -12f..12f)
     Txt(t("Gain", "Усиление") + "   " + gain.roundToInt() + t(" dB", " дБ"))
     LiquidSlider(gain, { gain = it.roundToInt().toFloat() }, valueRange = -24f..12f)
     if (c != null) {
+        RowAction(t("Select multiple", "Выбрать несколько"), icon = Glyph.Select) {
+            startSelection(b, selected); sheet = Sheet.None
+        }
         RowAction(t("Duplicate", "Дублировать"), icon = Glyph.Add) {
             edit(b.cells.toMutableList().apply { add(selected + 1, c.copy(id = newId())) })
         }
         if (selected < b.cells.lastIndex) RowAction(t("Merge with next", "Объединить со следующей")) {
             edit(b.cells.toMutableList().apply { set(selected, c.copy(text = c.text + " " + removeAt(selected + 1).text)) })
         }
-        if (b.cells.size > 1) RowAction(t("Delete cell", "Удалить ячейку"), icon = Glyph.Trash, danger = true) {
+        RowAction(t("Delete cell", "Удалить ячейку"), icon = Glyph.Trash, danger = true) {
             edit(b.cells.toMutableList().apply { removeAt(selected) })
         }
     }
@@ -362,9 +359,8 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
 
 @Composable
 fun Studio.FullPlayer(b: Book) {
-    val current = b.cells.getOrNull(index) ?: b.cells.first()
-    val key = current.voice.ifEmpty { b.voice.ifEmpty { voice } }
-    val v = voicesList.find { it.key == key }
+    val current = b.cells.getOrNull(index) ?: b.cells.firstOrNull() ?: return
+    val v = currentVoice(b)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val bands = if (playing) spectrum else emptyList()
         val scale by animateFloatAsState(1f + (bands.maxOrNull() ?: 0f) * .12f, spring(.82f, 340f), label = "beat")
@@ -380,9 +376,9 @@ fun Studio.FullPlayer(b: Book) {
                     }
                 }
             }
-            Art(v?.art ?: R.drawable.globe, 138, Modifier.scale(scale))
+            key(v?.key) { Portrait(v, 114, Modifier.arrive(8).scale(scale).clickable { openVoices(true) }) }
         }
-        Txt(v?.let(::label).orEmpty(), 15, colors.accent, true, Modifier.clickable { sheet = Sheet.Voice }.padding(8.dp))
+        Txt(v?.let(::label).orEmpty(), 15, colors.accent, true, Modifier.clickable { openVoices(true) }.padding(horizontal = 16.dp, vertical = 13.dp))
         Words(current, index, b, true)
         val max = duration.takeIf { active?.id == b.id && it > 0 } ?: b.duration
         LiquidSlider(time.toFloat().coerceAtMost(max.toFloat()), { if (active?.id == b.id) seek(it.toInt()) },

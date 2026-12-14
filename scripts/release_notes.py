@@ -1,4 +1,4 @@
-"""Build private draft notes from CHANGELOG.md and the certificates on disk."""
+"""Build release draft notes from CHANGELOG.md and the certificates on disk."""
 from pathlib import Path
 import base64
 import hashlib

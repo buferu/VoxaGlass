@@ -98,7 +98,7 @@ fun Studio.LibraryScreen() {
                     }
                 }
                 items(list, key = { it.id }) { b ->
-                    Glass(Modifier.fillMaxWidth(), action = {
+                    Glass(Modifier.fillMaxWidth().animateItem(), action = {
                         if (b.deleted > 0) save(b.copy(deleted = 0L)) else open(b)
                     }) {
                         Column(Modifier.padding(start = 18.dp, end = 12.dp, top = 7.dp, bottom = 18.dp)) {
@@ -109,8 +109,8 @@ fun Studio.LibraryScreen() {
                                 if (b.deleted > 0) Txt(t("Restore", "Вернуть"), 14, colors.accent, true)
                                 else Tool(Glyph.Pin, pinned, if (b.pinned) colors.accent else colors.sub) { save(b.copy(pinned = !b.pinned)) }
                             }
-                            val excerpt = b.cells.firstOrNull { it.text.contains(search, true) } ?: b.cells.first()
-                            Txt(excerpt.text, 15, colors.sub, mod = Modifier.padding(end = 10.dp), lines = 2)
+                            val excerpt = b.cells.firstOrNull { it.text.contains(search, true) } ?: b.cells.firstOrNull()
+                            Txt(excerpt?.text ?: t("Empty notebook", "Пустой блокнот"), 15, colors.sub, mod = Modifier.padding(end = 10.dp), lines = 2)
                             Spacer(Modifier.height(16.dp))
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 IconArt(Glyph.Wave, colors.accent, 16)
@@ -153,6 +153,7 @@ fun templates(ru: Boolean): List<Book> {
 
 @Composable
 fun Studio.CatalogScreen() {
+    LaunchedEffect(loaded) { syncProfiles() }
     var scripts by rememberSaveable { mutableStateOf(false) }
     var q by rememberSaveable { mutableStateOf("") }
     val books = remember(ru) { templates(ru) }
@@ -169,22 +170,23 @@ fun Studio.CatalogScreen() {
                 Row(Modifier.fillMaxWidth().heightIn(min = 112.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Txt(if (scripts) t("Rehearsal room", "Репетиция") else t("Studio voices", "Голоса студии"), 23, bold = true)
-                        Txt(if (scripts) t("Ready to read", "Готовые тексты") else t("Available offline", "Доступны без сети"),
-                            14, colors.sub, mod = Modifier.padding(top = 4.dp))
+                        if (scripts) Txt(t("Ready to read", "Готовые тексты"), 14, colors.sub)
+                        else Txt(if (refreshRunning) t("Updating…", "Обновление…") else
+                            voicesList.size.toString() + t(" voices", " голосов") + " · " + catalogStatus.ifEmpty { t("Offline", "Локально") },
+                            14, colors.sub, mod = Modifier.clickable { syncProfiles(true) }.padding(vertical = 8.dp))
                     }
                     Art(if (scripts) R.drawable.pages else R.drawable.cinema, 116)
                 }
             }
-            if (!scripts) items(voicesList.filter { (label(it) + it.key).contains(q, true) }) { v ->
+            if (!scripts) items(voicesList.filter { (label(it) + it.key).contains(q, true) }, key = { it.key }) { v ->
                 val title = label(v)
                 val demo = remember(v) { Book(title, listOf(Cell(if (v.key.startsWith("ru")) "Вы слушаете мой голос. Начнём запись?" else "This is my voice. Shall we begin recording?", voice = v.key))) }
-                Glass(Modifier.fillMaxWidth(), picked = voice == v.key, action = {
-                    voice = v.key; auto = false; persist()
-                    book?.let { save(it.copy(voice = v.key)) }
+                Glass(Modifier.fillMaxWidth().animateItem(), picked = voice == v.key, action = {
+                    chooseVoice(v)
                 }) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Art(v.art, 60)
+                        Portrait(v, 60)
                         Column(Modifier.weight(1f)) {
                             Txt(title, 18, bold = true)
                             Txt(v.key.take(2).uppercase() + if (v in voices) "   ·   22.05 kHz" else "   ·   VITS", 13, colors.sub)
@@ -200,7 +202,7 @@ fun Studio.CatalogScreen() {
                 Glass(Modifier.fillMaxWidth(), action = { preview = b; sheet = Sheet.Script }) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Txt(b.title, 19, bold = true)
-                        Txt(b.cells.first().text, 15, colors.sub, lines = 2)
+                        Txt(b.cells.firstOrNull()?.text ?: t("Empty notebook", "Пустой блокнот"), 15, colors.sub, lines = 2)
                         Txt(cellCount(b.cells.size, ru) + "   ·   " + b.duration.timer(), 13, colors.accent, true)
                     }
                 }
@@ -240,9 +242,8 @@ fun Studio.Preferences() {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
                     if (matches("язык language locale")) RowAction(s(R.string.language), languages.getValue(lang)) { sheet = Sheet.Language }
                     if (matches("тема цвет theme color glass стекло")) RowAction(s(R.string.theme), t("Choose", "Выбрать")) { sheet = Sheet.Themes }
-                    if (matches("голос речь voice speech")) RowAction(t("Voice", "Голос"), voicesList.find { it.key == voice }?.let(::label).orEmpty()) { sheet = Sheet.Voice }
+                    if (matches("голос речь voice speech")) RowAction(t("Voice", "Голос"), voicesList.find { it.key == voice }?.let(::label).orEmpty()) { openVoices(false) }
                     if (matches("automatic language язык автоматически речь авто")) RowAction(t("Detect RU / EN", "Определять русский и английский"), if (auto) on else off) { auto = !auto; persist() }
-                    if (matches("левая рука панель left hand rail")) RowAction(t("Left rail", "Панель слева"), if (left) on else off) { left = !left; persist() }
                     if (matches("vibration haptic вибрация отклик")) RowAction(t("Haptics", "Виброотклик"), if (haptic) on else off) { haptic = !haptic; persist() }
                     if (matches("contrast контраст прозрачность transparency")) RowAction(t("High contrast", "Высокий контраст"), if (contrast) on else off) { contrast = !contrast; persist() }
                 }

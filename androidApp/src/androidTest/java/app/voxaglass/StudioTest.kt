@@ -75,15 +75,15 @@ class StudioTest {
                     stage = 0
                     sheet = Sheet.None
                     tab = 0
-                    rail = false
+                    selection = emptySet()
                     voice = if (ru) voices[0].key else voices[3].key
                     books = scripts
                     currentId = sample.id
                 }
                 capture("notebooks") { stage = 4 }
                 capture("cells") { tab = 1 }
-                capture("rail") { rail = true }
-                capture("text") { rail = false; books = listOf(sample.copy(continuous = true)) }
+                capture("selection") { selection = sample.cells.take(2).map { it.id }.toSet() }
+                capture("text") { selection = emptySet(); books = listOf(sample.copy(continuous = true)) }
                 capture("player") { sheet = Sheet.Player }
                 capture("export") { sheet = Sheet.Export; format = Format.MP4 }
                 capture("catalog") { sheet = Sheet.None; tab = 2 }
