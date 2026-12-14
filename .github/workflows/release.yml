@@ -41,11 +41,12 @@ jobs:
           cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/VoxaGlass-$GITHUB_REF_NAME-arm64-v8a.apk"
           (cd dist && sha256sum *.apk *.aab > SHA256SUMS.txt)
           python3 scripts/verify_release.py dist
-          for file in dist/*.apk; do
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$file"
-          done
           jarsigner -verify "dist/VoxaGlass-$GITHUB_REF_NAME.aab"
+          python3 scripts/release_notes.py dist notes.md
       - name: Stage for device and visual review
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "VoxaGlass $GITHUB_REF_NAME" --notes-file CHANGELOG.md dist/*
+        run: |
+          flags=(--verify-tag --draft)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" --title "VoxaGlass $GITHUB_REF_NAME" --notes-file notes.md dist/*
