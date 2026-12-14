@@ -8,6 +8,7 @@ local.properties
 *.jks
 *.p12
 *.pem
+*.clixml
 .env*
 androidApp/libs/
 androidApp/src/main/assets/speech/

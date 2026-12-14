@@ -1,0 +1,57 @@
+"""Check the committed catalog and optional GitHub draft using the active gh account."""
+import argparse
+import base64
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--repo", default="buferu/VoxaGlass")
+parser.add_argument("--ref", default="main")
+parser.add_argument("--release", type=Path, help="directory with the local APKs, AAB and SHA256SUMS.txt")
+args = parser.parse_args()
+assert re.fullmatch(r"[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+", args.repo)
+assert re.fullmatch(r"[a-zA-Z0-9._-]+", args.ref)
+
+
+def api(path, raw=False):
+    cmd = ["gh", "api", f"repos/{args.repo}/{path}"]
+    data = json.loads(subprocess.check_output(cmd))
+    if not raw:
+        return data
+    assert data["encoding"] == "base64"
+    return base64.b64decode(data["content"])
+
+
+sha = api(f"commits/{args.ref}")["sha"]
+root = Path(__file__).resolve().parents[1]
+print("Commit", sha, flush=True)
+if args.release:
+    name = args.release.name
+    draft, = [r for r in api("releases?per_page=100") if r["tag_name"] == name]
+    print(draft["html_url"], "draft" if draft["draft"] else "published")
+    assert draft["target_commitish"] in {sha, args.ref}
+    assets = {asset["name"]: asset for asset in draft["assets"]}
+    expected = ["SHA256SUMS.txt", f"VoxaGlass-{name}-arm64-v8a.apk",
+                f"VoxaGlass-{name}-universal.apk", f"VoxaGlass-{name}.aab"]
+    assert sorted(assets) == sorted(expected)
+    for filename in expected:
+        local = args.release / filename
+        remote = assets[filename]
+        assert remote["state"] == "uploaded"
+        assert remote["size"] == local.stat().st_size
+        with local.open("rb") as file:
+            digest = hashlib.file_digest(file, "sha256").hexdigest()
+        assert remote.get("digest") == "sha256:" + digest, filename
+        print(filename, remote["size"], digest, flush=True)
+
+index = api(f"contents/catalog/index.json?ref={sha}", raw=True)
+assert index == (root / "catalog/index.json").read_bytes()
+for record in json.loads(index)["scripts"]:
+    key = record["id"]
+    assert re.fullmatch(r"[a-z0-9_-]+", key)
+    archive = api(f"contents/catalog/scripts/{key}.asuf?ref={sha}", raw=True)
+    assert hashlib.sha256(archive).hexdigest() == record["sha256"]
+    print(key, len(archive), "OK", flush=True)

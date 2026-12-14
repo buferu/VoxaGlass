@@ -23,7 +23,11 @@ for i, (title, *lines) in enumerate(rows):
     dest = catalog / "scripts" / name
     with zipfile.ZipFile(dest, "w") as archive:
         for path, obj in (("manifest.json", manifest), ("notebook.json", project)):
-            archive.writestr(zipfile.ZipInfo(path), json.dumps(obj, ensure_ascii=False))
+            entry = zipfile.ZipInfo(path)
+            # Keep the central directory identical on Windows, Linux and macOS.
+            entry.create_system = 0
+            entry.external_attr = 0o600 << 16
+            archive.writestr(entry, json.dumps(obj, ensure_ascii=False))
     index["scripts"].append(dict(
         id=key, title=dict(ru=rows[i%5][0], en=rows[i%5+5][0]), language=lang, cellsCount=len(cells),
         category=["podcast", "diction", "meditation", "studio", "stories"][i%5],
@@ -31,4 +35,4 @@ for i, (title, *lines) in enumerate(rows):
         downloadUrl="https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/" + name,
         sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),
     ))
-(catalog / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+(catalog / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")

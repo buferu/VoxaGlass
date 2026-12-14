@@ -1,7 +1,7 @@
 name: Rehearsal catalog
 on:
   pull_request:
-    paths: ['catalog/**', 'scripts/**', '**/Screens.kt']
+    paths: ['catalog/**', 'catalog-schema/**', 'scripts/**', '**/Screens.kt']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,3 +14,8 @@ jobs:
       - run: python3 -c "import json,jsonschema; jsonschema.validate(json.load(open('catalog/index.json')),json.load(open('catalog-schema/index.schema.json')))"
       - run: python3 scripts/check.py
       - run: python3 scripts/catalog.py && git diff --exit-code -- catalog
+      - name: Check stored archives via the GitHub API
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check_github.py --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_SHA"

@@ -24,3 +24,38 @@ jobs:
             **/build/reports/
             **/build/compose-reports/
           retention-days: 5
+  device:
+    if: github.event_name == 'workflow_dispatch'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: python3 scripts/prepare.py
+      - run: ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest -PonlyAbi=x86_64
+      - name: Run isolated API 35 device checks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: |
+            adb install -r -t androidApp/build/outputs/apk/debug/androidApp-debug.apk
+            adb install -r -t androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
+            adb shell am instrument -w app.voxaglass.debug.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
+            adb pull /sdcard/Android/data/app.voxaglass.debug/files/qa .
+            grep -q 'OK (4 tests)' results.txt
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python3 scripts/check_media.py qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator
+          path: |
+            results.txt
+            qa/
+          retention-days: 5
