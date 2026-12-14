@@ -79,8 +79,13 @@ fun Studio.LibraryScreen() {
         Field(search, t("Search notebooks and text", "Найти блокнот или фразу"), search = true, change = ::query)
         Spacer(Modifier.height(12.dp))
         Strip {
-            (listOf("", pinned) + books.map { it.folder }.filter { it.isNotBlank() }.distinct() + listOf(archive, trash)).forEach { label ->
-                Pill(label.ifEmpty { t("All", "Все") }, activeFilter == label) { activeFilter = label }
+            (listOf("", pinned) + books.map { it.folder }.filter { it.isNotBlank() }.distinct() + archive).forEach { label ->
+                Pill(label.ifEmpty { t("All", "Все") }, activeFilter == label, compact = true) { activeFilter = label }
+            }
+            val inTrash = activeFilter == trash
+            Glass(Modifier.size(48.dp).semantics { contentDescription = trash; selected = inTrash },
+                radius = 24, picked = inTrash, action = { activeFilter = trash }) {
+                Box(Modifier.align(Alignment.Center)) { IconArt(Glyph.Trash, if (inTrash) colors.accent else colors.ink) }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -227,7 +232,7 @@ fun Studio.Preferences() {
                 Txt(t("Performance", "Производительность"), 17, bold = true)
                 Strip {
                     listOf(t("Beauty", "Красота"), t("Balanced", "Баланс"), t("Battery saver", "Экономия")).forEachIndexed { i, title ->
-                        Pill(title, profile == i) { profile = i; persist() }
+                        Pill(title, profile == i, compact = true) { profile = i; persist() }
                     }
                 }
             }

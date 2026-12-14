@@ -122,7 +122,11 @@ fun Studio.Prompter() {
                 Tool(Glyph.Expand, t("Focus", "Без панелей")) { zen = true }
             }
         }
-        val inset by animateDpAsState(if (rail) 114.dp else 0.dp, spring(.82f, 340f), label = "rail")
+        val railWidth = 114.dp
+        val motion by animateDpAsState(if (rail) railWidth else 0.dp,
+            spring(Spring.DampingRatioNoBouncy, 340f), label = "rail")
+        // A direction change can carry spring velocity beyond a layout bound.
+        val inset = motion.coerceIn(0.dp, railWidth)
         LazyColumn(Modifier.fillMaxSize().padding(start = if (left) inset else 0.dp, end = if (left) 0.dp else inset)
             .graphicsLayer { scaleX = if (mirror) -1f else 1f }
             .pointerInput(Unit) {

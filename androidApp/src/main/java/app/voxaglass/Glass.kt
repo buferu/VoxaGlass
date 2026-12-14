@@ -224,9 +224,10 @@ fun Action(label: String, mod: Modifier = Modifier, icon: Glyph? = null, click: 
 }
 
 @Composable
-fun Pill(label: String, picked: Boolean = false, mod: Modifier = Modifier, click: () -> Unit) {
-    Glass(mod.heightIn(min = 48.dp).semantics { selected = picked }, 32, picked = picked, action = click) {
-        Txt(label, 14, if (picked) colors.accent else colors.ink, true, Modifier.align(Alignment.Center).padding(horizontal = 15.dp, vertical = 9.dp), true)
+fun Pill(label: String, picked: Boolean = false, mod: Modifier = Modifier, compact: Boolean = false, click: () -> Unit) {
+    Glass(mod.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics { selected = picked }, 32, picked = picked, action = click) {
+        Txt(label, 14, if (picked) colors.accent else colors.ink, true,
+            Modifier.align(Alignment.Center).padding(horizontal = if (compact) 9.dp else 15.dp, vertical = 9.dp), true)
     }
 }
 
