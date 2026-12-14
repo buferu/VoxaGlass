@@ -1,0 +1,13 @@
+{
+  "id": "ru-03",
+  "title": {
+    "ru": "Тихая минута",
+    "en": "A quiet minute"
+  },
+  "language": "ru",
+  "cellsCount": 3,
+  "category": "meditation",
+  "estimatedDurationSec": 13,
+  "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/ru-03.asuf",
+  "sha256": "529ef9ccd08b6eb9552cadec55135cbca60862b97cce112a76a667681d2f81d3"
+}

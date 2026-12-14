@@ -35,4 +35,6 @@ for i, (title, *lines) in enumerate(rows):
         downloadUrl="https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/" + name,
         sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),
     ))
+    dest.with_suffix(".json").write_text(json.dumps(index["scripts"][-1], ensure_ascii=False, indent=2) + "\n",
+                                         encoding="utf-8", newline="\n")
 (catalog / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")

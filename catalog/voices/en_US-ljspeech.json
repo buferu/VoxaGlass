@@ -1,0 +1,16 @@
+{
+  "id": "en_US-ljspeech",
+  "name": {
+    "ru": "Клара",
+    "en": "Clara"
+  },
+  "language": "en-US",
+  "speaker": 0,
+  "text": "The streetlights just came on. Welcome to our evening show.",
+  "sampleRate": 22050,
+  "engine": "sherpa_vits_int8",
+  "modelCard": "licenses/en_US-ljspeech.md",
+  "cover": "androidApp/src/main/res/drawable-nodpi/pearl.webp",
+  "preview": "catalog/previews/en_US-ljspeech.ogg",
+  "sha256": "6c3ac774ed20bb9127be97b5b8308798b4381febc033b83a42600170fcdb1bda"
+}

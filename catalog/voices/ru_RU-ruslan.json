@@ -1,0 +1,16 @@
+{
+  "id": "ru_RU-ruslan",
+  "name": {
+    "ru": "Руслан",
+    "en": "Ruslan"
+  },
+  "language": "ru-RU",
+  "speaker": 0,
+  "text": "За окном уже зажглись фонари. Начинаем вечерний эфир.",
+  "sampleRate": 22050,
+  "engine": "sherpa_vits_int8",
+  "modelCard": "licenses/ru_RU-ruslan.md",
+  "cover": "androidApp/src/main/res/drawable-nodpi/cinema.webp",
+  "preview": "catalog/previews/ru_RU-ruslan.ogg",
+  "sha256": "ce11cdf7e2f42bd016487fe25ae472f8fb1b9f01f3fe1d770001c2b0425bd282"
+}

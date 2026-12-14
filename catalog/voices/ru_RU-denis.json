@@ -1,0 +1,16 @@
+{
+  "id": "ru_RU-denis",
+  "name": {
+    "ru": "Денис",
+    "en": "Denis"
+  },
+  "language": "ru-RU",
+  "speaker": 0,
+  "text": "За окном уже зажглись фонари. Начинаем вечерний эфир.",
+  "sampleRate": 22050,
+  "engine": "sherpa_vits_int8",
+  "modelCard": "licenses/ru_RU-denis.md",
+  "cover": "androidApp/src/main/res/drawable-nodpi/mint.webp",
+  "preview": "catalog/previews/ru_RU-denis.ogg",
+  "sha256": "d9058e53a31232d22c5860a849cb965e673932bb30a16d6ea04b66483b0cf699"
+}

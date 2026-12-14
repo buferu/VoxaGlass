@@ -1,0 +1,16 @@
+{
+  "id": "en_US-libritts_r",
+  "name": {
+    "ru": "Артур",
+    "en": "Arthur"
+  },
+  "language": "en-US",
+  "speaker": 1,
+  "text": "The streetlights just came on. Welcome to our evening show.",
+  "sampleRate": 22050,
+  "engine": "sherpa_vits_int8",
+  "modelCard": "licenses/en_US-libritts_r.md",
+  "cover": "androidApp/src/main/res/drawable-nodpi/globe.webp",
+  "preview": "catalog/previews/en_US-libritts_r.ogg",
+  "sha256": "ee56c533365339aeb2bd8064e996f7e8956fa4e2d6d9b7a368c12fbf2fafaa51"
+}

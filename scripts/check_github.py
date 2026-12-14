@@ -55,3 +55,10 @@ for record in json.loads(index)["scripts"]:
     archive = api(f"contents/catalog/scripts/{key}.asuf?ref={sha}", raw=True)
     assert hashlib.sha256(archive).hexdigest() == record["sha256"]
     print(key, len(archive), "OK", flush=True)
+
+for metadata in sorted((root / "catalog/voices").glob("*.json")):
+    record = json.loads(metadata.read_text(encoding="utf-8"))
+    assert record["preview"] == "catalog/previews/" + metadata.stem + ".ogg"
+    clip = api("contents/" + record["preview"] + "?ref=" + sha, raw=True)
+    assert hashlib.sha256(clip).hexdigest() == record["sha256"]
+    print(metadata.stem, len(clip), "OK", flush=True)

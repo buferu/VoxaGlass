@@ -35,6 +35,7 @@ for kind in ("scripts", "voices"):
         with zipfile.ZipFile(path) as archive:
             assert archive.testzip() is None
             if kind == "scripts":
+                assert json.loads(path.with_suffix(".json").read_text(encoding="utf-8")) == row
                 assert json.loads(archive.read("manifest.json"))["version"] == 1
                 book = json.loads(archive.read("notebook.json"))
                 assert len(book["cells"]) == row["cellsCount"]
@@ -43,3 +44,21 @@ for kind in ("scripts", "voices"):
                 assert {"model.onnx", "tokens.txt", "voice.json"} <= set(archive.namelist())
                 assert json.loads(archive.read("voice.json"))["license"]
 print(f"{len(seen)} verified archive records")
+
+bundled = {"ru_RU-dmitri", "ru_RU-denis", "ru_RU-ruslan", "en_US-ljspeech", "en_US-libritts_r"}
+metadata = sorted((base / "catalog/voices").glob("*.json"))
+assert {f.stem for f in metadata} == bundled
+for f in metadata:
+    record = json.loads(f.read_text(encoding="utf-8"))
+    assert record["id"] == f.stem
+    assert record["preview"] == "catalog/previews/" + f.stem + ".ogg"
+    assert record["modelCard"] == "licenses/" + f.stem + ".md"
+    assert (base / record["modelCard"]).is_file() and (base / record["cover"]).is_file()
+    data = (base / record["preview"]).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == record["sha256"]
+    assert data.startswith(b"OggS") and data[28:36] == b"OpusHead"
+    last_page = data.rindex(b"OggS")
+    samples = int.from_bytes(data[last_page + 6:last_page + 14], "little")
+    preskip = int.from_bytes(data[38:40], "little")
+    assert 3 <= (samples - preskip) / 48000 <= 5, f.stem
+print(f"{len(metadata)} verified Opus previews")

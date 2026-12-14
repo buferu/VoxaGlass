@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "language", "speaker", "text", "sampleRate", "engine", "modelCard", "cover", "preview", "sha256"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^(ru_RU|en_US)-[a-z_]+$" },
+    "name": {
+      "type": "object",
+      "required": ["ru", "en"],
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "language": { "enum": ["ru-RU", "en-US"] },
+    "speaker": { "type": "integer", "minimum": 0 },
+    "text": { "type": "string", "minLength": 1 },
+    "sampleRate": { "const": 22050 },
+    "engine": { "const": "sherpa_vits_int8" },
+    "modelCard": { "type": "string", "pattern": "^licenses/[a-zA-Z_-]+[.]md$" },
+    "cover": { "type": "string", "pattern": "^androidApp/src/main/res/drawable-nodpi/[a-z]+[.]webp$" },
+    "preview": { "type": "string", "pattern": "^catalog/previews/[a-zA-Z_-]+[.]ogg$" },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

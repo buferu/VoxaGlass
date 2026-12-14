@@ -1,0 +1,13 @@
+{
+  "id": "ru-02",
+  "title": {
+    "ru": "Разминка для дикции",
+    "en": "Diction warm-up"
+  },
+  "language": "ru",
+  "cellsCount": 3,
+  "category": "diction",
+  "estimatedDurationSec": 10,
+  "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/ru-02.asuf",
+  "sha256": "ae2dfe03c40bf8c902eccf60f114a3b655700e18d3adaff857205048e2810c5d"
+}

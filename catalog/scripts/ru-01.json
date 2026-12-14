@@ -1,0 +1,13 @@
+{
+  "id": "ru-01",
+  "title": {
+    "ru": "Вечерний эфир",
+    "en": "After sunset"
+  },
+  "language": "ru",
+  "cellsCount": 3,
+  "category": "podcast",
+  "estimatedDurationSec": 12,
+  "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/ru-01.asuf",
+  "sha256": "174c9beab33f0d5593fe15927d4cdd68810793b6c15ba9b0a8c02b0028275da4"
+}

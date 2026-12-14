@@ -1,0 +1,13 @@
+{
+  "id": "en-04",
+  "title": {
+    "ru": "Проба микрофона",
+    "en": "Microphone check"
+  },
+  "language": "en",
+  "cellsCount": 3,
+  "category": "studio",
+  "estimatedDurationSec": 12,
+  "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/en-04.asuf",
+  "sha256": "f6214db0da0abf4f2cba96c7c089b7cb1ab94ea642efc038f1295731fa93c55c"
+}

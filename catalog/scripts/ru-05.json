@@ -1,0 +1,13 @@
+{
+  "id": "ru-05",
+  "title": {
+    "ru": "Короткий рассказ",
+    "en": "A short story"
+  },
+  "language": "ru",
+  "cellsCount": 3,
+  "category": "stories",
+  "estimatedDurationSec": 12,
+  "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/ru-05.asuf",
+  "sha256": "812f44da8554939d6fb65877aa442367d1acee5044601278d69ea69fd2e2de2c"
+}

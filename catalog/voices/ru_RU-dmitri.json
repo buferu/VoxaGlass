@@ -1,0 +1,16 @@
+{
+  "id": "ru_RU-dmitri",
+  "name": {
+    "ru": "Дмитрий",
+    "en": "Dmitri"
+  },
+  "language": "ru-RU",
+  "speaker": 0,
+  "text": "За окном уже зажглись фонари. Начинаем вечерний эфир.",
+  "sampleRate": 22050,
+  "engine": "sherpa_vits_int8",
+  "modelCard": "licenses/ru_RU-dmitri.md",
+  "cover": "androidApp/src/main/res/drawable-nodpi/prism.webp",
+  "preview": "catalog/previews/ru_RU-dmitri.ogg",
+  "sha256": "d76a4a4ff3f2d80ce70849d5da28c070bcb826cd1cb5d57b6dc21f157d13a652"
+}
