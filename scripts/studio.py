@@ -12,6 +12,7 @@ samples = bank / "samples"
 samples.mkdir(exist_ok=True)
 (bank / "studio").mkdir(exist_ok=True)
 model = "en_US-libritts_r"
+remote = root / "out/speech"
 speech = root / "androidApp/src/main/assets/speech"
 # Each character has a distinct trained speaker, separate from the five default voices.
 roles = [
@@ -42,7 +43,7 @@ for slot, (en, ru, sid, pitch, tempo) in enumerate(roles, 5):
     else:
         if engine is None:
             import sherpa_onnx as sh
-            vits = sh.OfflineTtsVitsModelConfig(model=str(speech/model/"model.onnx"), tokens=str(speech/model/"tokens.txt"),
+            vits = sh.OfflineTtsVitsModelConfig(model=str(remote/model/"model.onnx"), tokens=str(remote/model/"tokens.txt"),
                         data_dir=str(speech/"espeak-ng-data"), noise_scale=.5, noise_scale_w=.333)
             engine = sh.OfflineTts(sh.OfflineTtsConfig(model=sh.OfflineTtsModelConfig(vits=vits, num_threads=2)))
         data = array("f", engine.generate("The streetlights just came on. Welcome to our evening show.", sid=sid).samples).tobytes()
@@ -54,5 +55,5 @@ for slot, (en, ru, sid, pitch, tempo) in enumerate(roles, 5):
     entries.append(dict(id="en_US-" + en.lower(), name=dict(en=en, ru=ru), speaker=sid, model=model, pitch=pitch,
                         tempo=tempo, portrait=slot, preview=target.relative_to(root).as_posix(),
                         sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
-index = dict(version=1, atlas="androidApp/src/main/res/drawable-nodpi/portraits.png", voices=entries)
-(bank / "studio/bank.json").write_text(json.dumps(index, ensure_ascii=False, indent=2)+"\n", encoding="utf-8", newline="\n")
+index = dict(voices=entries)
+(bank / "base.json").write_text(json.dumps(index, ensure_ascii=False, indent=2)+"\n", encoding="utf-8", newline="\n")

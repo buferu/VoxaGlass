@@ -1,0 +1,508 @@
+{
+  "voices": [
+    {
+      "id": "ru_RU-dmitri",
+      "model": "ru_RU-dmitri",
+      "name": {
+        "ru": "Дмитрий",
+        "en": "Dmitri"
+      },
+      "speaker": 0,
+      "pitch": 0,
+      "tempo": 1,
+      "portrait": 0,
+      "preview": "catalog/previews/ru_RU-dmitri.ogg",
+      "sha256": "d76a4a4ff3f2d80ce70849d5da28c070bcb826cd1cb5d57b6dc21f157d13a652"
+    },
+    {
+      "id": "ru_RU-denis",
+      "model": "ru_RU-denis",
+      "name": {
+        "ru": "Денис",
+        "en": "Denis"
+      },
+      "speaker": 0,
+      "pitch": 0,
+      "tempo": 1,
+      "portrait": 1,
+      "preview": "catalog/previews/ru_RU-denis.ogg",
+      "sha256": "d9058e53a31232d22c5860a849cb965e673932bb30a16d6ea04b66483b0cf699"
+    },
+    {
+      "id": "ru_RU-ruslan",
+      "model": "ru_RU-ruslan",
+      "name": {
+        "ru": "Руслан",
+        "en": "Ruslan"
+      },
+      "speaker": 0,
+      "pitch": 0,
+      "tempo": 1,
+      "portrait": 2,
+      "preview": "catalog/previews/ru_RU-ruslan.ogg",
+      "sha256": "ce11cdf7e2f42bd016487fe25ae472f8fb1b9f01f3fe1d770001c2b0425bd282"
+    },
+    {
+      "id": "en_US-ljspeech",
+      "model": "en_US-ljspeech",
+      "name": {
+        "ru": "Клара",
+        "en": "Clara"
+      },
+      "speaker": 0,
+      "pitch": 0,
+      "tempo": 1,
+      "portrait": 3,
+      "preview": "catalog/previews/en_US-ljspeech.ogg",
+      "sha256": "6c3ac774ed20bb9127be97b5b8308798b4381febc033b83a42600170fcdb1bda"
+    },
+    {
+      "id": "en_US-libritts_r",
+      "model": "en_US-libritts_r",
+      "name": {
+        "ru": "Артур",
+        "en": "Arthur"
+      },
+      "speaker": 1,
+      "pitch": 0,
+      "tempo": 1,
+      "portrait": 4,
+      "preview": "catalog/previews/en_US-libritts_r.ogg",
+      "sha256": "ee56c533365339aeb2bd8064e996f7e8956fa4e2d6d9b7a368c12fbf2fafaa51"
+    },
+    {
+      "id": "en_US-hana",
+      "name": {
+        "en": "Hana",
+        "ru": "Хана"
+      },
+      "speaker": 29,
+      "model": "en_US-libritts_r",
+      "pitch": 2.4,
+      "tempo": 1.07,
+      "portrait": 5,
+      "preview": "catalog/samples/hana.ogg",
+      "sha256": "20e70de61ba954cc08db013f995df5b08e1286c269854782d776697cc2c49705"
+    },
+    {
+      "id": "en_US-copper",
+      "name": {
+        "en": "Copper",
+        "ru": "Медный лис"
+      },
+      "speaker": 19,
+      "model": "en_US-libritts_r",
+      "pitch": 1.2,
+      "tempo": 1.03,
+      "portrait": 6,
+      "preview": "catalog/samples/copper.ogg",
+      "sha256": "2c05fd0432e0dee7dc6406f7db63afe04c854c6c7fe82d3c0c9124f0b9ce205f"
+    },
+    {
+      "id": "en_US-fin",
+      "name": {
+        "en": "Fin",
+        "ru": "Финн"
+      },
+      "speaker": 11,
+      "model": "en_US-libritts_r",
+      "pitch": 2.0,
+      "tempo": 1.06,
+      "portrait": 7,
+      "preview": "catalog/samples/fin.ogg",
+      "sha256": "6574053ece8fa3d812fd3fec62135cf76a58b235e59b9632f31aa2c7fab0a011"
+    },
+    {
+      "id": "en_US-willow",
+      "name": {
+        "en": "Willow",
+        "ru": "Ива"
+      },
+      "speaker": 40,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 0.94,
+      "portrait": 8,
+      "preview": "catalog/samples/willow.ogg",
+      "sha256": "cca85ef32bece2a6e0cc5adc1bc2a0a40ad337391cd10c91b45801b3dde16963"
+    },
+    {
+      "id": "en_US-ada",
+      "name": {
+        "en": "Ada",
+        "ru": "Ада"
+      },
+      "speaker": 14,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 1,
+      "portrait": 9,
+      "preview": "catalog/samples/ada.ogg",
+      "sha256": "42275dfee3cf7a9c3a482f5c6a9422b45dda0ecabe93e71661eec1da28665ae6"
+    },
+    {
+      "id": "en_US-orion",
+      "name": {
+        "en": "Orion",
+        "ru": "Орион"
+      },
+      "speaker": 6,
+      "model": "en_US-libritts_r",
+      "pitch": -1,
+      "tempo": 0.95,
+      "portrait": 10,
+      "preview": "catalog/samples/orion.ogg",
+      "sha256": "c4873bef4750883ae6dc7b3f56624b5ebe73b7015b03efa71de088c601b7113d"
+    },
+    {
+      "id": "en_US-freya",
+      "name": {
+        "en": "Freya",
+        "ru": "Фрейя"
+      },
+      "speaker": 20,
+      "model": "en_US-libritts_r",
+      "pitch": -1,
+      "tempo": 0.92,
+      "portrait": 11,
+      "preview": "catalog/samples/freya.ogg",
+      "sha256": "79e13e8859db49d43c0b497786d83fdb2fab3939e2e0ccf200927fae530a7b84"
+    },
+    {
+      "id": "en_US-luna",
+      "name": {
+        "en": "Luna",
+        "ru": "Луна"
+      },
+      "speaker": 9,
+      "model": "en_US-libritts_r",
+      "pitch": 1,
+      "tempo": 1,
+      "portrait": 12,
+      "preview": "catalog/samples/luna.ogg",
+      "sha256": "320aec23e52e3a7d2f159d6a0e084b5b5da74c4edd28dfce5fad6b1de1a5c3e7"
+    },
+    {
+      "id": "en_US-ember",
+      "name": {
+        "en": "Ember",
+        "ru": "Искра"
+      },
+      "speaker": 2,
+      "model": "en_US-libritts_r",
+      "pitch": 1,
+      "tempo": 1.1,
+      "portrait": 13,
+      "preview": "catalog/samples/ember.ogg",
+      "sha256": "28f4f37a1becb8f371ec25fb09afc223da5f666e6d9999dc47f82b4d0ace923b"
+    },
+    {
+      "id": "en_US-echo",
+      "name": {
+        "en": "Echo",
+        "ru": "Эхо"
+      },
+      "speaker": 24,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 0.97,
+      "portrait": 14,
+      "preview": "catalog/samples/echo.ogg",
+      "sha256": "d9a4f423b360078c622ba77e084718ce256c97f40bcd6070ec467a0cb7c7cc40"
+    },
+    {
+      "id": "en_US-jade",
+      "name": {
+        "en": "Jade",
+        "ru": "Джейд"
+      },
+      "speaker": 23,
+      "model": "en_US-libritts_r",
+      "pitch": -1,
+      "tempo": 0.96,
+      "portrait": 15,
+      "preview": "catalog/samples/jade.ogg",
+      "sha256": "eb240e4c705fda5352117d33e38a755aee617cba5938c4bcead54b7426645b6e"
+    },
+    {
+      "id": "en_US-jelly",
+      "name": {
+        "en": "Jelly",
+        "ru": "Медуза"
+      },
+      "speaker": 12,
+      "model": "en_US-libritts_r",
+      "pitch": 1.5,
+      "tempo": 1.02,
+      "portrait": 16,
+      "preview": "catalog/samples/jelly.ogg",
+      "sha256": "1e380dca1d0e81fda166653730e931b1ca0675aa117f3903013e2dcbb58d2aca"
+    },
+    {
+      "id": "en_US-leon",
+      "name": {
+        "en": "Leon",
+        "ru": "Леон"
+      },
+      "speaker": 22,
+      "model": "en_US-libritts_r",
+      "pitch": -1,
+      "tempo": 0.92,
+      "portrait": 17,
+      "preview": "catalog/samples/leon.ogg",
+      "sha256": "0c747f1c40f1e792d67fc2265a7ce5646b3230a54ac2e54c3e5a8bb926297b6c"
+    },
+    {
+      "id": "en_US-aero",
+      "name": {
+        "en": "Aero",
+        "ru": "Аэро"
+      },
+      "speaker": 16,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 1,
+      "portrait": 18,
+      "preview": "catalog/samples/aero.ogg",
+      "sha256": "b77f05f06576c0e7f81a6e095ee736c535e4a68d8fe87c7d9989886b927ee403"
+    },
+    {
+      "id": "en_US-felix",
+      "name": {
+        "en": "Felix",
+        "ru": "Феликс"
+      },
+      "speaker": 28,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 1.04,
+      "portrait": 19,
+      "preview": "catalog/samples/felix.ogg",
+      "sha256": "469714dcd28a86472f345cde584befe459b31a6a27eaba8bd4cbcd61b51d0cd1"
+    },
+    {
+      "id": "en_US-silver",
+      "name": {
+        "en": "Silver",
+        "ru": "Сильва"
+      },
+      "speaker": 38,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 1,
+      "portrait": 20,
+      "preview": "catalog/samples/silver.ogg",
+      "sha256": "477fc47011084e6cd3d87bfd511a54f9c0fda8e496f0cd4e09a4033f7c4af810"
+    },
+    {
+      "id": "en_US-moss",
+      "name": {
+        "en": "Moss",
+        "ru": "Мох"
+      },
+      "speaker": 32,
+      "model": "en_US-libritts_r",
+      "pitch": -1,
+      "tempo": 0.95,
+      "portrait": 21,
+      "preview": "catalog/samples/moss.ogg",
+      "sha256": "c176f31149df1cfb970d80b4fdac823b2d75eaa5c788d5ca1969aaf04e488c72"
+    },
+    {
+      "id": "en_US-ruby",
+      "name": {
+        "en": "Ruby",
+        "ru": "Руби"
+      },
+      "speaker": 4,
+      "model": "en_US-libritts_r",
+      "pitch": 0.5,
+      "tempo": 1.07,
+      "portrait": 22,
+      "preview": "catalog/samples/ruby.ogg",
+      "sha256": "e3c2b488c4a808ccb1b835e2411076cfca789cd08b987c501ec6a7d3f3140df1"
+    },
+    {
+      "id": "en_US-bolt",
+      "name": {
+        "en": "Bolt",
+        "ru": "Болт"
+      },
+      "speaker": 35,
+      "model": "en_US-libritts_r",
+      "pitch": 1,
+      "tempo": 1,
+      "portrait": 23,
+      "preview": "catalog/samples/bolt.ogg",
+      "sha256": "a6bdf23a6173d559b2cb031a7e818f60e073791ee5e520ee77a364bf630da9c6"
+    },
+    {
+      "id": "en_US-neon",
+      "name": {
+        "en": "Neon",
+        "ru": "Неон"
+      },
+      "speaker": 8,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 1.05,
+      "portrait": 24,
+      "preview": "catalog/samples/neon.ogg",
+      "sha256": "6039a5c5756813b676f5e8d2b93d7d7ae304f56378d1468a12ea441297fddb3d"
+    },
+    {
+      "id": "en_US-flora",
+      "name": {
+        "en": "Flora",
+        "ru": "Флора"
+      },
+      "speaker": 15,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 0.98,
+      "portrait": 25,
+      "preview": "catalog/samples/flora.ogg",
+      "sha256": "667b26ca63ca5bbc33b6e8e12522c6b8b944ed435db5eb4ffdecb07f47f7a257"
+    },
+    {
+      "id": "en_US-pip",
+      "name": {
+        "en": "Pip",
+        "ru": "Пип"
+      },
+      "speaker": 17,
+      "model": "en_US-libritts_r",
+      "pitch": 1.2,
+      "tempo": 1.03,
+      "portrait": 26,
+      "preview": "catalog/samples/pip.ogg",
+      "sha256": "603f9d9057d7816e12cb805cb027c516e36f7d0ba2f47f8e3e926643a8f8f000"
+    },
+    {
+      "id": "en_US-morgan",
+      "name": {
+        "en": "Morgan",
+        "ru": "Морган"
+      },
+      "speaker": 13,
+      "model": "en_US-libritts_r",
+      "pitch": -1,
+      "tempo": 1,
+      "portrait": 27,
+      "preview": "catalog/samples/morgan.ogg",
+      "sha256": "775c40ff927cf248aa565c405507495f955cdbbe16f172d1cefb2aac1f1eee6e"
+    },
+    {
+      "id": "en_US-merlin",
+      "name": {
+        "en": "Merlin",
+        "ru": "Мерлин"
+      },
+      "speaker": 27,
+      "model": "en_US-libritts_r",
+      "pitch": -1,
+      "tempo": 0.9,
+      "portrait": 28,
+      "preview": "catalog/samples/merlin.ogg",
+      "sha256": "9454f6eadb591c4471a4dfe21edf1a3e4f8d449ee5df53a92be5d09d98284d47"
+    },
+    {
+      "id": "en_US-crow",
+      "name": {
+        "en": "Crow",
+        "ru": "Ворон"
+      },
+      "speaker": 3,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 0.93,
+      "portrait": 29,
+      "preview": "catalog/samples/crow.ogg",
+      "sha256": "f05cce6e86a3532e5b545ac88fce3c113c7f912ac3a7b29859de97ac18bef450"
+    },
+    {
+      "id": "en_US-peach",
+      "name": {
+        "en": "Peach",
+        "ru": "Пич"
+      },
+      "speaker": 18,
+      "model": "en_US-libritts_r",
+      "pitch": 1,
+      "tempo": 1.05,
+      "portrait": 30,
+      "preview": "catalog/samples/peach.ogg",
+      "sha256": "bbc45c096f752f5b56a2b801184d8fcf885784927692292649874d1d7583d424"
+    },
+    {
+      "id": "en_US-dusk",
+      "name": {
+        "en": "Dusk",
+        "ru": "Сумрак"
+      },
+      "speaker": 5,
+      "model": "en_US-libritts_r",
+      "pitch": -0.8,
+      "tempo": 0.96,
+      "portrait": 31,
+      "preview": "catalog/samples/dusk.ogg",
+      "sha256": "be5b9a799252d893e9cabd34e59b3808c0a0502036b527fcfdb52178ccde26d2"
+    },
+    {
+      "id": "en_US-frost",
+      "name": {
+        "en": "Frost",
+        "ru": "Иней"
+      },
+      "speaker": 7,
+      "model": "en_US-libritts_r",
+      "pitch": 0.5,
+      "tempo": 1,
+      "portrait": 32,
+      "preview": "catalog/samples/frost.ogg",
+      "sha256": "63ff3f73706b9919b8c07fe0aa3cc2443e96667aaaec2dc2362d5103684b61fd"
+    },
+    {
+      "id": "en_US-coral",
+      "name": {
+        "en": "Coral",
+        "ru": "Коралл"
+      },
+      "speaker": 39,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 0.95,
+      "portrait": 33,
+      "preview": "catalog/samples/coral.ogg",
+      "sha256": "0e825b999a2ec4ceefdd8303b49757184b8ddc68c3108751c448b200c3a8da8e"
+    },
+    {
+      "id": "en_US-briar",
+      "name": {
+        "en": "Briar",
+        "ru": "Вереск"
+      },
+      "speaker": 33,
+      "model": "en_US-libritts_r",
+      "pitch": 1,
+      "tempo": 1.01,
+      "portrait": 34,
+      "preview": "catalog/samples/briar.ogg",
+      "sha256": "616a39e2faf6a4f6269699e724890e5aa5d3028fb35370ec60117cd6c5983f54"
+    },
+    {
+      "id": "en_US-nova",
+      "name": {
+        "en": "Nova",
+        "ru": "Нова"
+      },
+      "speaker": 30,
+      "model": "en_US-libritts_r",
+      "pitch": 0,
+      "tempo": 0.94,
+      "portrait": 35,
+      "preview": "catalog/samples/nova.ogg",
+      "sha256": "cffb3a62b99c4e564f6545a07b33df3b8014ff0812402967cc6b2f409ce908d3"
+    }
+  ]
+}

@@ -23,7 +23,7 @@ lines = {
     "en": "The streetlights just came on. Welcome to our evening show.",
 }
 for key, ru, en, art, speaker in models:
-    folder = speech / key
+    folder = (speech if key in ("ru_RU-dmitri", "en_US-ljspeech") else root / "out/speech") / key
     vits = sherpa.OfflineTtsVitsModelConfig(
         model=str(folder / "model.onnx"), tokens=str(folder / "tokens.txt"),
         data_dir=str(speech / "espeak-ng-data"), noise_scale=0.5, noise_scale_w=0.333,

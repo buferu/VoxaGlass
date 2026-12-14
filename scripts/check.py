@@ -63,11 +63,16 @@ for f in metadata:
     assert 3 <= (samples - preskip) / 48000 <= 5, f.stem
 bank = json.loads((base / "catalog/studio/bank.json").read_text(encoding="utf-8"))
 rows = bank["voices"]
-assert bank["version"] == 1 and (base / bank["atlas"]).is_file()
-assert len(rows) == len({row["id"] for row in rows}) == len({(row["model"], row["speaker"]) for row in rows}) == 36
-assert sorted(r["portrait"] for r in rows) == list(range(36))
+assert bank["version"] == 2
+assert len(rows) == len({row["id"] for row in rows}) == len({(row["model"], row["speaker"]) for row in rows})
+assert len(rows) >= 46
+packages = bank["packages"]
+assert set(packages) == {row["model"] for row in rows} - {"ru_RU-dmitri", "en_US-ljspeech"}
+for key, pack in packages.items():
+    assert pack["file"] == key + ".vpack" and 4096 < pack["bytes"] <= 180_000_000
+    assert re.fullmatch("[a-f0-9]{64}", pack["sha256"])
 for row in rows:
-    assert row["model"] in bundled
+    assert row["category"] in {"anime", "studio", "character", "retro"}
     audio = (base / row["preview"]).read_bytes()
     assert audio.startswith(b"OggS") and hashlib.sha256(audio).hexdigest() == row["sha256"]
-print(f"{len(rows)} distinct speakers, portraits and Opus previews")
+print(f"{len(rows)} distinct speakers with Opus previews")

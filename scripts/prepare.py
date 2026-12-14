@@ -7,7 +7,7 @@ import tarfile
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CACHE = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "out" / "downloads"
+CACHE = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != "--all" else ROOT / "out" / "downloads"
 ASSETS = ROOT / "androidApp/src/main/assets/speech"
 BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 MODELS = {
@@ -34,6 +34,8 @@ fetch("v1.12.20/sherpa-onnx-static-link-onnxruntime-1.12.20.aar",
       ROOT / "androidApp/libs/sherpa.aar",
       "c8a88a8390ea699b24c49a31c56e8b2e3515c5cd5a2a49f8555a3b3fd68d253a")
 for i, (name, sha) in enumerate(MODELS.items()):
+    if name not in ("ru_RU-dmitri", "en_US-ljspeech") and "--all" not in sys.argv:
+        continue
     filename = f"vits-piper-{name}-medium-int8.tar.bz2"
     fetch("tts-models/" + filename, CACHE / filename, sha)
     with tarfile.open(CACHE / filename, "r|bz2") as src:
@@ -48,7 +50,8 @@ for i, (name, sha) in enumerate(MODELS.items()):
                     continue
                 dest = ASSETS / path
             else:
-                dest = ASSETS / name / ("model.onnx" if path.suffix == ".onnx" else path.name)
+                root = ASSETS if name in ("ru_RU-dmitri", "en_US-ljspeech") else ROOT / "out/speech"
+                dest = root / name / ("model.onnx" if path.suffix == ".onnx" else path.name)
             dest.parent.mkdir(parents=True, exist_ok=True)
             with dest.open("wb") as target:
                 shutil.copyfileobj(src.extractfile(entry), target)
