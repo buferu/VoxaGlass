@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schemaVersion", "updatedAt", "voices", "scripts"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "voices": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          { "$ref": "#/$defs/package" },
+          {
+            "required": ["name", "license", "engine", "previewUrl"],
+            "properties": {
+              "name": { "$ref": "#/$defs/localized" },
+              "license": { "type": "string", "minLength": 1 },
+              "engine": { "type": "string", "pattern": "^sherpa_vits" },
+              "previewUrl": { "type": "string", "format": "uri" }
+            }
+          }
+        ]
+      }
+    },
+    "scripts": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          { "$ref": "#/$defs/package" },
+          {
+            "required": ["title", "cellsCount", "estimatedDurationSec"],
+            "properties": {
+              "title": { "$ref": "#/$defs/localized" },
+              "cellsCount": { "type": "integer", "minimum": 1 },
+              "estimatedDurationSec": { "type": "number", "minimum": 0 }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "package": {
+      "type": "object",
+      "required": ["id", "category", "language", "downloadUrl", "sha256"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_-]+$" },
+        "language": { "type": "string", "minLength": 2 },
+        "category": { "type": "string", "minLength": 1 },
+        "downloadUrl": { "type": "string", "pattern": "^https://(github[.]com|raw[.]githubusercontent[.]com)/" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "localized": {
+      "type": "object",
+      "required": ["ru", "en"],
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    }
+  }
+}

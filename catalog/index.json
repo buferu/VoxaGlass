@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 2,
+  "updatedAt": "2026-12-13T18:00:00Z",
+  "voices": [],
+  "scripts": [
+    {
+      "id": "ru-01",
+      "title": {
+        "ru": "Вечерний эфир",
+        "en": "After sunset"
+      },
+      "language": "ru",
+      "cellsCount": 3,
+      "category": "podcast",
+      "estimatedDurationSec": 12,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/ru-01.asuf",
+      "sha256": "174c9beab33f0d5593fe15927d4cdd68810793b6c15ba9b0a8c02b0028275da4"
+    },
+    {
+      "id": "ru-02",
+      "title": {
+        "ru": "Разминка для дикции",
+        "en": "Diction warm-up"
+      },
+      "language": "ru",
+      "cellsCount": 3,
+      "category": "diction",
+      "estimatedDurationSec": 10,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/ru-02.asuf",
+      "sha256": "ae2dfe03c40bf8c902eccf60f114a3b655700e18d3adaff857205048e2810c5d"
+    },
+    {
+      "id": "ru-03",
+      "title": {
+        "ru": "Тихая минута",
+        "en": "A quiet minute"
+      },
+      "language": "ru",
+      "cellsCount": 3,
+      "category": "meditation",
+      "estimatedDurationSec": 13,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/ru-03.asuf",
+      "sha256": "529ef9ccd08b6eb9552cadec55135cbca60862b97cce112a76a667681d2f81d3"
+    },
+    {
+      "id": "ru-04",
+      "title": {
+        "ru": "Проба микрофона",
+        "en": "Microphone check"
+      },
+      "language": "ru",
+      "cellsCount": 3,
+      "category": "studio",
+      "estimatedDurationSec": 9,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/ru-04.asuf",
+      "sha256": "2ef8a25522640b24708c4495fee182d31f6db211c344450bae23b382949a82cf"
+    },
+    {
+      "id": "ru-05",
+      "title": {
+        "ru": "Короткий рассказ",
+        "en": "A short story"
+      },
+      "language": "ru",
+      "cellsCount": 3,
+      "category": "stories",
+      "estimatedDurationSec": 12,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/ru-05.asuf",
+      "sha256": "812f44da8554939d6fb65877aa442367d1acee5044601278d69ea69fd2e2de2c"
+    },
+    {
+      "id": "en-01",
+      "title": {
+        "ru": "Вечерний эфир",
+        "en": "After sunset"
+      },
+      "language": "en",
+      "cellsCount": 3,
+      "category": "podcast",
+      "estimatedDurationSec": 14,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/en-01.asuf",
+      "sha256": "983415bdd0ad223c447a06a9e9e2fb85170ec7ac1e54ca39e913066141881cc9"
+    },
+    {
+      "id": "en-02",
+      "title": {
+        "ru": "Разминка для дикции",
+        "en": "Diction warm-up"
+      },
+      "language": "en",
+      "cellsCount": 3,
+      "category": "diction",
+      "estimatedDurationSec": 8,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/en-02.asuf",
+      "sha256": "83273f9b77087fb307fccecccef978ee3ee073e98b82e151ee219cb9ffc185bd"
+    },
+    {
+      "id": "en-03",
+      "title": {
+        "ru": "Тихая минута",
+        "en": "A quiet minute"
+      },
+      "language": "en",
+      "cellsCount": 3,
+      "category": "meditation",
+      "estimatedDurationSec": 16,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/en-03.asuf",
+      "sha256": "4134a902dce7e20e4ed7d50961a88c6cf0bac05d7a075a12ff3ac22df6c2882b"
+    },
+    {
+      "id": "en-04",
+      "title": {
+        "ru": "Проба микрофона",
+        "en": "Microphone check"
+      },
+      "language": "en",
+      "cellsCount": 3,
+      "category": "studio",
+      "estimatedDurationSec": 12,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/en-04.asuf",
+      "sha256": "f6214db0da0abf4f2cba96c7c089b7cb1ab94ea642efc038f1295731fa93c55c"
+    },
+    {
+      "id": "en-05",
+      "title": {
+        "ru": "Короткий рассказ",
+        "en": "A short story"
+      },
+      "language": "en",
+      "cellsCount": 3,
+      "category": "stories",
+      "estimatedDurationSec": 12,
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/scripts/en-05.asuf",
+      "sha256": "c139908e890dbcda5ca4cf7f37d3dd3c673781ab3b9ba74f844f351582beb017"
+    }
+  ]
+}
