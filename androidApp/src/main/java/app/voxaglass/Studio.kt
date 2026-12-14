@@ -77,6 +77,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         room = prefs.getInt("room", 0),
     ))
     val speech = Speech(app).also { it.sound = sound }
+    val lensSource by lazy { app.resources.openRawResource(R.raw.liquid).bufferedReader().use { it.readText() } }
     var spectrum by mutableStateOf<List<Float>>(emptyList())
 
     fun applySound(next: Sound) {
@@ -236,6 +237,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 val p = requireNotNull(player)
                 val parts = withContext(Dispatchers.Default) { b.segments(cell, from, single) }
                 require(parts.isNotEmpty())
+                // Running offsets keep each playhead update constant-time on long scripts.
+                val offsets = IntArray(parts.size + 1)
                 duration = b.duration
                 var complete = false
                 launch {
@@ -243,6 +246,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                         val clip = speech.render(b, part, voice, auto)
                         ensureActive()
                         rtf = speech.rtf
+                        offsets[i + 1] = offsets[i] + clip.duration
                         clips.add(clip)
                         val metadata = MediaMetadata.Builder().setTitle(b.title).setArtist("VoxaGlass").build()
                         p.addMediaItem(MediaItem.Builder().setUri(Uri.fromFile(clip.file)).setMediaMetadata(metadata).build())
@@ -265,11 +269,16 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                         val at = p.currentPosition.toInt()
                         if (sheet == Sheet.Player) spectrum = clip.spectrum.getOrNull((at - clip.segment.pre) / 50).orEmpty()
                         word = clip.cues.lastOrNull { it.ms <= at }?.index ?: clip.segment.from
-                        time = clips.take(pos).sumOf { it.duration } + at
-                        duration = if (complete) clips.sumOf { it.duration } else maxOf(time, b.duration)
+                        time = offsets[pos] + at
+                        duration = if (complete) offsets.last() else maxOf(time, b.duration)
                     }
                     if (complete && p.playbackState == Player.STATE_ENDED) {
-                        if (loop) { p.seekTo(0, 0); p.play() } else break
+                        if (loop) { p.seekTo(0, 0); p.play() } else {
+                            index = parts.last().cell
+                            duration = offsets.last()
+                            time = duration
+                            break
+                        }
                     }
                     delay(if (playing) 50 else 120)
                 }

@@ -255,6 +255,7 @@ fun Studio.Preferences() {
                     }
                 }
                 Text(t("A clear voice.", "Звук голоса."), fontFamily = faces[font], fontSize = size.sp,
+                    style = TextStyle(textDirection = TextDirection.Content),
                     color = colors.ink, lineHeight = (size * line).sp)
                 Txt(t("Size", "Размер") + "   $size", color = colors.sub)
                 LiquidSlider(size.toFloat(), { size = it.roundToInt() }, valueRange = 16f..48f, onValueChangeFinished = ::persist)

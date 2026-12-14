@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.lifecycle.ViewModelProvider
 import app.voxaglass.core.*
 import org.junit.Assert.*
@@ -36,7 +37,25 @@ class WordTest {
             assertEquals(4, vm.word)
         }
         compose.waitUntil(60000) { vm.time > 0 }
+        compose.waitUntil(30000) { vm.time == vm.duration && vm.time > 0 && !vm.playing }
         compose.runOnIdle { vm.stop() }
+    }
+
+    @Test fun paragraphDirectionFollowsScriptInArabicUI() {
+        val vm = ViewModelProvider(compose.activity)[Studio::class.java]
+        compose.waitUntil(20000) { vm.loaded }
+        val sample = "The city wakes up.\nصباح الخير"
+        val script = Book("Take", listOf(Cell(sample)))
+        compose.runOnIdle {
+            vm.books = listOf(script)
+            vm.stage = 4
+            vm.lang = "ar"
+            vm.open(script)
+        }
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(sample).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        assertEquals(ResolvedTextDirection.Ltr, results.first().getParagraphDirection(0))
+        assertEquals(ResolvedTextDirection.Rtl, results.first().getParagraphDirection(sample.lastIndex))
     }
 
     @Test fun closingRailKeepsReaderUsable() {

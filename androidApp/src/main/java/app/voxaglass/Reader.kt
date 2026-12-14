@@ -84,6 +84,7 @@ fun Studio.Words(c: Cell, i: Int, b: Book? = book, small: Boolean = false) {
         color = if (c.muted) colors.sub else colors.ink, fontFamily = faces[font],
         fontSize = sp.sp, lineHeight = (sp * line).sp, letterSpacing = (-.012f * sp).sp,
         maxLines = if (c.collapsed) 1 else if (small) 4 else Int.MAX_VALUE,
+        style = TextStyle(textDirection = TextDirection.Content),
         overflow = TextOverflow.Ellipsis, onTextLayout = { layout = it })
 }
 
@@ -191,6 +192,7 @@ fun Studio.Prompter() {
                                 Tool(Glyph.Edit, t("Edit cell", "Изменить ячейку")) { selected = i; sheet = Sheet.Edit }
                             }
                             if (c.note.isNotEmpty()) Text(c.note, color = colors.sub, fontStyle = FontStyle.Italic,
+                                style = TextStyle(textDirection = TextDirection.Content),
                                 fontFamily = manrope, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp))
                             Words(c, i, b)
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

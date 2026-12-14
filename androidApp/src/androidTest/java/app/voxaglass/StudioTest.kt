@@ -60,7 +60,8 @@ class StudioTest {
                 fun capture(name: String, configure: Studio.() -> Unit) {
                     scenario.onActivity { vm.configure() }
                     instrumentation.waitForIdleSync()
-                    Thread.sleep(1250)
+                    // Allow a cold activity to present the first frame before the picker capture.
+                    Thread.sleep(if (name == "language") 3200 else 1250)
                     val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
                     output.resolve("$variant-$name.png").outputStream().use {
                         check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))

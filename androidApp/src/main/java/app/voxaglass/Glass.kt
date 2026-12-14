@@ -121,11 +121,8 @@ fun Glass(
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .96f else 1f, spring(.7f, 900f), label = "press")
     val shape = RoundedCornerShape(radius.dp)
-    val ctx = LocalContext.current
     val optics = Build.VERSION.SDK_INT >= 33 && vm.profile != 2 && !vm.contrast
-    val lens = if (Build.VERSION.SDK_INT >= 33 && optics) remember {
-        Lens(ctx.resources.openRawResource(R.raw.liquid).bufferedReader().use { it.readText() })
-    } else null
+    val lens = if (Build.VERSION.SDK_INT >= 33 && optics) remember(vm) { Lens(vm.lensSource) } else null
     var pos by remember { mutableStateOf(Offset.Zero) }
     val edge = if (picked) Brush.linearGradient(listOf(c.accent, c.accent.copy(alpha = .65f)))
     else Brush.linearGradient(listOf(c.ink.copy(alpha = .28f), c.ink.copy(alpha = .045f), c.ink.copy(alpha = .14f)))
@@ -167,7 +164,8 @@ fun Txt(
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = (size * 1.31f).sp,
         letterSpacing = (if (size >= 24) -size * .028f else 0f).sp,
         textAlign = if (center) TextAlign.Center else TextAlign.Start, maxLines = lines,
-        overflow = TextOverflow.Ellipsis, style = TextStyle(fontFeatureSettings = "tnum"))
+        overflow = TextOverflow.Ellipsis,
+        style = TextStyle(fontFeatureSettings = "tnum", textDirection = TextDirection.ContentOrLtr))
 }
 
 enum class Glyph(val svg: String) {
@@ -262,7 +260,8 @@ fun Field(
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             if (search) { IconArt(Glyph.Search, colors.sub, 19); Spacer(Modifier.width(10.dp)) }
             BasicTextField(value, change, Modifier.weight(1f).padding(vertical = 13.dp).semantics { contentDescription = hint },
-                textStyle = TextStyle(color = colors.ink, fontFamily = manrope, fontSize = 16.sp, lineHeight = 24.sp),
+                textStyle = TextStyle(color = colors.ink, fontFamily = manrope, fontSize = 16.sp, lineHeight = 24.sp,
+                    textDirection = if (numeric) TextDirection.Ltr else TextDirection.Content),
                 singleLine = !multi, minLines = if (multi) 4 else 1, maxLines = if (multi) 12 else 1,
                 keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
                 cursorBrush = SolidColor(colors.accent), decorationBox = { input ->
