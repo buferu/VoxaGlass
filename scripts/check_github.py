@@ -47,6 +47,14 @@ if args.release:
         assert remote.get("digest") == "sha256:" + digest, filename
         print(filename, remote["size"], digest, flush=True)
 
+bank_path = "catalog/studio/bank.json"
+bank = api(f"contents/{bank_path}?ref={sha}", raw=True)
+assert bank == (root / bank_path).read_bytes()
+tree = {entry["path"]: entry["sha"] for entry in api(f"git/trees/{sha}?recursive=1")["tree"]}
+for item in [json.loads(bank)["atlas"], *(row["preview"] for row in json.loads(bank)["voices"])]:
+    data = (root / item).read_bytes()
+    assert tree[item] == hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest(), item
+
 index = api(f"contents/catalog/index.json?ref={sha}", raw=True)
 assert index == (root / "catalog/index.json").read_bytes()
 for record in json.loads(index)["scripts"]:

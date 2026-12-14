@@ -61,4 +61,13 @@ for f in metadata:
     samples = int.from_bytes(data[last_page + 6:last_page + 14], "little")
     preskip = int.from_bytes(data[38:40], "little")
     assert 3 <= (samples - preskip) / 48000 <= 5, f.stem
-print(f"{len(metadata)} verified Opus previews")
+bank = json.loads((base / "catalog/studio/bank.json").read_text(encoding="utf-8"))
+rows = bank["voices"]
+assert bank["version"] == 1 and (base / bank["atlas"]).is_file()
+assert len(rows) == len({row["id"] for row in rows}) == len({(row["model"], row["speaker"]) for row in rows}) == 36
+assert sorted(r["portrait"] for r in rows) == list(range(36))
+for row in rows:
+    assert row["model"] in bundled
+    audio = (base / row["preview"]).read_bytes()
+    assert audio.startswith(b"OggS") and hashlib.sha256(audio).hexdigest() == row["sha256"]
+print(f"{len(rows)} distinct speakers, portraits and Opus previews")
