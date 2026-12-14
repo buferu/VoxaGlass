@@ -73,7 +73,7 @@ fun Studio.LibraryScreen() {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Header(s(R.string.notebooks), Glyph.More, t("Import", "Импорт")) { sheet = Sheet.Folder }
+        Header(s(R.string.notebooks), Glyph.Add, t("Add or import", "Добавить или импортировать")) { sheet = Sheet.Folder }
         if (!loaded) { CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally)); return@Column }
         if (books.isEmpty()) { EmptyLibrary(); return@Column }
         Field(search, t("Search notebooks and text", "Найти блокнот или фразу"), search = true, change = ::query)
@@ -122,9 +122,6 @@ fun Studio.LibraryScreen() {
                     }
                 }
             }
-            Box(Modifier.align(Alignment.BottomEnd).padding(bottom = if (active == null) 118.dp else 184.dp)
-                .size(60.dp).clip(CircleShape).background(colors.accent).clickable { sheet = Sheet.Folder }
-                .semantics { contentDescription = t("Add", "Добавить") }, Alignment.Center) { IconArt(Glyph.Add, colors.onAccent, 30) }
         }
     }
 }
@@ -255,9 +252,9 @@ fun Studio.Preferences() {
                 Text(t("A clear voice.", "Звук голоса."), fontFamily = faces[font], fontSize = size.sp,
                     color = colors.ink, lineHeight = (size * line).sp)
                 Txt(t("Size", "Размер") + "   $size", color = colors.sub)
-                Slider(size.toFloat(), { size = it.roundToInt() }, valueRange = 16f..48f, onValueChangeFinished = ::persist)
+                LiquidSlider(size.toFloat(), { size = it.roundToInt() }, valueRange = 16f..48f, onValueChangeFinished = ::persist)
                 Txt(t("Line spacing", "Межстрочный интервал") + "   " + line.rate(), color = colors.sub)
-                Slider(line, { line = it }, valueRange = 1.15f..1.9f, onValueChangeFinished = ::persist)
+                LiquidSlider(line, { line = it }, valueRange = 1.15f..1.9f, onValueChangeFinished = ::persist)
             }
             if (matches("папка память файлы folder storage export экспорт")) FolderPicker()
             if (matches("каталог github sources источники catalog")) RowAction(t("GitHub sources", "Источники GitHub"), sources.size.toString()) { sheet = Sheet.Source }

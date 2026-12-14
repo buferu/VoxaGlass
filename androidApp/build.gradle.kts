@@ -33,6 +33,7 @@ android {
         debug { applicationIdSuffix = ".debug" }
     }
     buildFeatures { compose = true }
+    bundle { language { enableSplit = false } }
     androidResources { noCompress += "onnx" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -41,6 +42,7 @@ android {
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
     reportsDestination = layout.buildDirectory.dir("compose-reports")
     metricsDestination = layout.buildDirectory.dir("compose-metrics")
 }
@@ -52,7 +54,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
-    implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.media3:media3-session:1.6.1")
     implementation("androidx.media3:media3-exoplayer:1.6.1")
     implementation("de.sciss:jump3r:1.0.5")

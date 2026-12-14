@@ -44,7 +44,7 @@ val voices = listOf(
 )
 const val RATE = 22050
 data class Segment(val cell: Int, val from: Int, val count: Int, val text: String, val pre: Int, val post: Int)
-data class Clip(val file: File, val cues: List<Cue>, val duration: Int, val segment: Segment)
+data class Clip(val file: File, val cues: List<Cue>, val duration: Int, val segment: Segment, val spectrum: List<List<Float>>)
 
 fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false): List<Segment> = buildList {
     for (i in start..if (single) start else cells.lastIndex) {
@@ -69,6 +69,7 @@ fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false): List<
 fun ByteArray.sha256() = MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
 
 class Speech(private val context: Context) {
+    @Volatile var sound = Sound()
     private val lock = Mutex()
     private var current = ""
     private var engine: OfflineTts? = null
@@ -124,7 +125,8 @@ class Speech(private val context: Context) {
                 val cell = book.cells[part.cell]
                 val key = cell.voice.ifEmpty { voiceFor(part.text, book.voice.ifEmpty { default }, auto) }
                 val line = spokenText(part.text, book.rules)
-                val sig = listOf(key, line, part, cell.speed, cell.pitch, cell.gain, speed).toString().toByteArray().sha256()
+                val dsp = sound
+                val sig = listOf(key, line, part, cell.speed, cell.pitch, cell.gain, speed, dsp).toString().toByteArray().sha256()
                 clips[sig]?.takeIf { it.file.isFile }?.let { return@withLock it }
                 val tts = model(key)
                 val started = System.nanoTime()
@@ -134,6 +136,7 @@ class Speech(private val context: Context) {
                 val result = tts.generate(line, sid, neural)
                 check(result.samples.isNotEmpty() && result.sampleRate > 0)
                 val samples = process(result.samples, result.sampleRate, factor / neural, cell)
+                dsp.apply(samples)
                 rtf = (System.nanoTime() - started) * RATE / 1e9 / samples.size
                 val head = part.pre * RATE / 1000
                 val total = head + samples.size + part.post * RATE / 1000
@@ -152,7 +155,7 @@ class Speech(private val context: Context) {
                     }
                     out.write(ByteArray(2 * (total - head - samples.size)))
                 }
-                Clip(target, timed, (total * 1000L / RATE).toInt(), part).also {
+                Clip(target, timed, (total * 1000L / RATE).toInt(), part, spectrum(samples)).also {
                     clips[sig] = it
                     if (clips.size > 80) clips.remove(clips.keys.first())
                 }

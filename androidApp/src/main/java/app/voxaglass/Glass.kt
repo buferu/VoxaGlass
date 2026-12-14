@@ -35,14 +35,15 @@ import androidx.compose.ui.unit.*
 
 @Immutable
 data class Palette(val bg: Color, val accent: Color, val ink: Color, val sub: Color, val light: Boolean = false) {
-    val speaking = if (light) Color(0xff006945) else Color(0xff6bffb8)
+    val speaking = if (light) Color(0xff004329) else Color(0xff6bffb8)
+    val action = if (light) Color(0xff0068cd) else accent
     val danger = if (light) Color(0xffb51233) else Color(0xffff8290)
     val onAccent = if (light) Color.White else Color(0xff041523)
 }
 
 val palettes = listOf(
     Palette(Color(0xff080b12), Color(0xff4cc9ff), Color(0xfff5f8ff), Color(0xffabbad2)),
-    Palette(Color(0xfff2f5fa), Color(0xff0068cd), Color(0xff0d1526), Color(0xff4b5973), true),
+    Palette(Color(0xfff2f5fa), Color(0xff004898), Color(0xff0d1526), Color(0xff4b5973), true),
     Palette(Color(0xff060d16), Color(0xff38f2c6), Color(0xfff2fbff), Color(0xffa4c7d7)),
     Palette(Color.Black, Color(0xff52cfff), Color.White, Color(0xffa3b1c6)),
 )
@@ -52,7 +53,8 @@ val colors: Palette @Composable get() = LocalPalette.current
 val LocalStudio = staticCompositionLocalOf<Studio> { error("Studio outside app") }
 val LocalBackdrop = staticCompositionLocalOf<GraphicsLayer?> { null }
 @OptIn(ExperimentalTextApi::class)
-val manrope = FontFamily(Font(R.font.manrope), Font(R.font.manrope, FontWeight.Bold,
+val manrope = FontFamily(Font(R.font.manrope, FontWeight.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(475))), Font(R.font.manrope, FontWeight.Bold,
     variationSettings = FontVariation.Settings(FontVariation.weight(720))))
 val faces = listOf(manrope, FontFamily(Font(R.font.literata)), FontFamily(Font(R.font.jetbrainsmono)),
     FontFamily(Font(R.font.atkinsonhyperlegible)))
@@ -79,7 +81,7 @@ fun Ambient() {
 @RequiresApi(33)
 private class Lens(code: String) {
     val shader = RuntimeShader(code)
-    fun effect(w: Float, h: Float, r: Float, z: Int, c: Palette, density: Float): RenderEffect {
+    fun effect(w: Float, h: Float, r: Float, z: Int, c: Palette, density: Float, balanced: Boolean): RenderEffect {
         shader.apply {
             setFloatUniform("resolution", w, h)
             setFloatUniform("cornerRadii", r, r, r, r)
@@ -93,9 +95,11 @@ private class Lens(code: String) {
             if (c.light) setFloatUniform("glassTint", 1f, 1f, 1f, .52f)
             else setFloatUniform("glassTint", .65f, .83f, 1f, if (z == 1) .055f else .09f)
         }
-        val blur = density * (if (z == 1) 3f else 13f)
+        val lens = NativeEffect.createRuntimeShaderEffect(shader, "backdrop")
+        if (balanced && z == 1) return lens.asComposeRenderEffect()
+        val blur = density * (if (z == 1) 3f else if (balanced) 6f else 13f)
         return NativeEffect.createChainEffect(
-            NativeEffect.createRuntimeShaderEffect(shader, "backdrop"),
+            lens,
             NativeEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP),
         ).asComposeRenderEffect()
     }
@@ -131,9 +135,9 @@ fun Glass(
         if (bg != null && !vm.contrast) {
             val density = LocalDensity.current.density
             var bounds by remember { mutableStateOf(IntSize.Zero) }
-            val effect = remember(bounds, lens, c, z, radius, density) {
+            val effect = remember(bounds, lens, c, z, radius, density, vm.profile) {
                 if (Build.VERSION.SDK_INT >= 33 && lens != null && bounds != IntSize.Zero) {
-                    lens.effect(bounds.width.toFloat(), bounds.height.toFloat(), radius * density, z, c, density)
+                    lens.effect(bounds.width.toFloat(), bounds.height.toFloat(), radius * density, z, c, density, vm.profile == 1)
                 } else if (Build.VERSION.SDK_INT >= 31 && vm.profile != 2) BlurEffect(16f, 16f, TileMode.Clamp)
                 else null
             }
@@ -211,7 +215,7 @@ fun Tool(g: Glyph, label: String, color: Color = colors.ink, mod: Modifier = Mod
 @Composable
 fun Action(label: String, mod: Modifier = Modifier, icon: Glyph? = null, click: () -> Unit) {
     val c = colors
-    Box(mod.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(32.dp)).background(c.accent)
+    Box(mod.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(32.dp)).background(c.action)
         .background(Brush.verticalGradient(listOf(Color.White.copy(.18f), Color.Transparent)))
         .clickable(role = Role.Button, onClick = click).padding(horizontal = 24.dp, vertical = 13.dp)) {
         Txt(label, 17, c.onAccent, true, Modifier.align(Alignment.Center).padding(horizontal = if (icon == null) 0.dp else 22.dp), true)
@@ -221,9 +225,31 @@ fun Action(label: String, mod: Modifier = Modifier, icon: Glyph? = null, click: 
 
 @Composable
 fun Pill(label: String, picked: Boolean = false, mod: Modifier = Modifier, click: () -> Unit) {
-    Glass(mod.heightIn(min = 48.dp), 32, picked = picked, action = click) {
+    Glass(mod.heightIn(min = 48.dp).semantics { selected = picked }, 32, picked = picked, action = click) {
         Txt(label, 14, if (picked) colors.accent else colors.ink, true, Modifier.align(Alignment.Center).padding(horizontal = 15.dp, vertical = 9.dp), true)
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LiquidSlider(
+    value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val c = colors
+    Slider(value, onValueChange, modifier, enabled = enabled, valueRange = valueRange,
+        onValueChangeFinished = onValueChangeFinished,
+        thumb = {
+            Box(Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(Brush.linearGradient(
+                listOf(Color.White, c.action, c.accent))).border(1.dp, c.accent.copy(.6f), RoundedCornerShape(50)))
+        },
+        track = { state ->
+            val fraction = ((state.value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(c.sub.copy(.28f))) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(c.accent))
+            }
+        })
 }
 
 @Composable

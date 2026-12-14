@@ -74,9 +74,9 @@ class MainActivity : ComponentActivity() {
                 MaterialTheme(colorScheme = if (palette.light) lightColorScheme(primary = palette.accent)
                     else darkColorScheme(primary = palette.accent)) {
                     Box(Modifier.fillMaxSize()) {
-                        Box(Modifier.fillMaxSize().capture(surface)) { Ambient() }
-                        CompositionLocalProvider(LocalBackdrop provides surface) {
-                            Box(Modifier.fillMaxSize().capture(content)) {
+                        Box(Modifier.fillMaxSize().capture(content)) {
+                            Box(Modifier.fillMaxSize().capture(surface)) { Ambient() }
+                            CompositionLocalProvider(LocalBackdrop provides surface) {
                                 if (pip) {
                                     val c = vm.book?.cells?.getOrNull(vm.index)
                                     if (c != null) Box(Modifier.padding(8.dp)) { vm.Words(c, vm.index, small = true) }
@@ -122,8 +122,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Studio.s(key: Int, code: String = lang): String {
     val context = LocalContext.current
-    val resources = remember(code) {
-        val config = Configuration(context.resources.configuration)
+    val current = LocalConfiguration.current
+    val resources = remember(code, current, context) {
+        val config = Configuration(current)
         config.setLocale(Locale.forLanguageTag(code))
         context.createConfigurationContext(config).resources
     }
@@ -132,7 +133,8 @@ fun Studio.s(key: Int, code: String = lang): String {
 
 @Composable
 fun Studio.Introduction() {
-    val compact = LocalConfiguration.current.screenHeightDp < 600
+    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value }
+    val compact = height < 600
     val haptics = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.Center) {
         Column(Modifier.widthIn(max = 510.dp).fillMaxSize().padding(horizontal = 24.dp, vertical = if (compact) 6.dp else 16.dp),
@@ -158,7 +160,7 @@ fun Studio.Introduction() {
             if (!compact) {
                 val tilt by animateFloatAsState(if (stage == 0) 0f else -9f, spring(.82f, 340f), label = "tilt")
                 Art(listOf(R.drawable.globe, R.drawable.prism, R.drawable.cinema, R.drawable.pages)[stage],
-                    (LocalConfiguration.current.screenHeightDp * .238f).toInt().coerceIn(120, 236), Modifier.rotate(tilt))
+                    (height * .238f).toInt().coerceIn(120, 236), Modifier.rotate(tilt))
             }
             when (stage) {
                 0 -> {
@@ -308,7 +310,7 @@ fun Studio.Navigation(mod: Modifier) {
         }, 36, 2) {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(5.dp)) {
                 val width = maxWidth / 4
-                Box(Modifier.offset(x = width * place).width(width).height(62.dp).graphicsLayer {
+                Box(Modifier.offset { IntOffset((width * place).roundToPx(), 0) }.width(width).height(62.dp).graphicsLayer {
                     val motion = abs(place - tab).coerceIn(0f, 1f)
                     scaleX = 1f + .2f * motion
                     scaleY = 1f - .12f * motion
@@ -333,4 +335,3 @@ fun Studio.Navigation(mod: Modifier) {
         }
     }
 }
-

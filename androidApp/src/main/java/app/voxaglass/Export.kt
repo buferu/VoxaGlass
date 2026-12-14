@@ -245,4 +245,3 @@ private class Captions(val spec: Video, val cues: List<Cue>) {
         }
     }
 }
-

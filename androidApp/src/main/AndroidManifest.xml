@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
-    <application android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:label="VoxaGlass" android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="false">
+    <application android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:label="VoxaGlass" android:allowBackup="false" android:dataExtractionRules="@xml/storage_rules" android:supportsRtl="true" android:usesCleartextTraffic="false">
         <service android:name=".PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService"/>

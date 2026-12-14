@@ -32,6 +32,8 @@ import java.util.Locale
 import kotlinx.coroutines.*
 import kotlin.math.*
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 
 fun Float.rate() = String.format(Locale.US, "%.2f×", this)
 
@@ -53,7 +55,7 @@ fun Studio.Words(c: Cell, i: Int, b: Book? = book, small: Boolean = false) {
     val sp = if (small) 18 else size
     val text = buildAnnotatedString {
         append(c.text)
-        if (token != null) addStyle(SpanStyle(color = color.speaking, fontWeight = FontWeight.Bold), token.start, token.end)
+        if (token != null) addStyle(SpanStyle(color = color.speaking), token.start, token.end)
     }
     val feedback = LocalHapticFeedback.current
     fun select(at: Offset, long: Boolean) {
@@ -68,7 +70,12 @@ fun Studio.Words(c: Cell, i: Int, b: Book? = book, small: Boolean = false) {
             sheet = Sheet.Word
         } else play(b, i, n)
     }
-    Text(text, Modifier.fillMaxWidth().drawBehind {
+    val follow = remember { BringIntoViewRequester() }
+    val reserve = with(LocalDensity.current) { 108.dp.toPx() }
+    LaunchedEffect(box?.top) {
+        if (box != null && !small && stage == 4) follow.bringIntoView(box.copy(bottom = box.bottom + reserve))
+    }
+    Text(text, Modifier.fillMaxWidth().bringIntoViewRequester(follow).drawBehind {
         if (box != null && bounds.width > 0) drawRoundRect(color.speaking.copy(.15f),
             Offset(bounds.left - 3.dp.toPx(), bounds.top), Size(bounds.width + 6.dp.toPx(), bounds.height), CornerRadius(10.dp.toPx()))
     }.pointerInput(c, b, i, small) {
@@ -91,7 +98,7 @@ fun Studio.Prompter() {
         return
     }
     val state = rememberLazyListState()
-    LaunchedEffect(index, word, active?.id) {
+    LaunchedEffect(index, active?.id) {
         if (active?.id == b.id && word >= 0) {
             val item = state.layoutInfo.visibleItemsInfo.find { it.index == index }
             if (item == null || item.offset > state.layoutInfo.viewportEndOffset * .65f || item.offset < -50) {
@@ -100,7 +107,7 @@ fun Studio.Prompter() {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        if (!zen) {
+        if (!zen && !playing) {
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tool(Glyph.Back, s(R.string.notebooks)) { tab = 0 }
                 Txt(b.title, 19, bold = true, mod = Modifier.weight(1f).clickable { sheet = Sheet.Details }, lines = 1)
@@ -115,7 +122,9 @@ fun Studio.Prompter() {
                 Tool(Glyph.Expand, t("Focus", "Без панелей")) { zen = true }
             }
         }
-        LazyColumn(Modifier.fillMaxSize().graphicsLayer { scaleX = if (mirror) -1f else 1f }
+        val inset by animateDpAsState(if (rail) 114.dp else 0.dp, spring(.82f, 340f), label = "rail")
+        LazyColumn(Modifier.fillMaxSize().padding(start = if (left) inset else 0.dp, end = if (left) 0.dp else inset)
+            .graphicsLayer { scaleX = if (mirror) -1f else 1f }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -137,7 +146,7 @@ fun Studio.Prompter() {
             }, state, contentPadding = PaddingValues(top = 8.dp, bottom = 135.dp),
             verticalArrangement = Arrangement.spacedBy(if (zen || b.continuous) 22.dp else 14.dp)) {
             itemsIndexed(b.cells, key = { _, c -> c.id }) { i, c ->
-                if (b.continuous || zen) Words(c, i, b)
+                if (b.continuous || zen || rail) Words(c, i, b)
                 else {
                     val live = active?.id == b.id && index == i && word >= 0
                     var drag by remember { mutableFloatStateOf(0f) }
@@ -158,7 +167,17 @@ fun Studio.Prompter() {
                                     13, colors.sub, mod = Modifier.weight(1f), lines = 1)
                                 if (b.cells.size > 1) {
                                     var dy by remember { mutableFloatStateOf(0f) }
-                                    Box(Modifier.size(48.dp).pointerInput(b) {
+                                    Box(Modifier.size(48.dp).semantics {
+                                        contentDescription = t("Move cell", "Переместить ячейку")
+                                        customActions = listOfNotNull(
+                                            if (i > 0) CustomAccessibilityAction(t("Move up", "Выше")) {
+                                                edit(b.cells.toMutableList().apply { add(i - 1, removeAt(i)) }); true
+                                            } else null,
+                                            if (i < b.cells.lastIndex) CustomAccessibilityAction(t("Move down", "Ниже")) {
+                                                edit(b.cells.toMutableList().apply { add(i + 1, removeAt(i)) }); true
+                                            } else null,
+                                        )
+                                    }.pointerInput(b) {
                                         detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
                                             val next = (i + (dy / 110.dp.toPx()).roundToInt()).coerceIn(b.cells.indices)
                                             if (next != i) edit(b.cells.toMutableList().apply { add(next, removeAt(i)) })
@@ -219,7 +238,8 @@ fun BoxScope.Dock() {
         val b = book ?: return
         if (!zen) {
             val side = if (left) Alignment.CenterStart else Alignment.CenterEnd
-            Box(Modifier.align(side).systemGestureExclusion().size(26.dp, 76.dp)
+            if (!rail) Box(Modifier.align(side).systemGestureExclusion().size(48.dp, 76.dp)
+                .semantics { contentDescription = t("Quick controls", "Быстрые настройки") }
                 .clickable { rail = !rail }.pointerInput(Unit) { detectHorizontalDragGestures { _, _ -> rail = true } }, side) {
                 Box(Modifier.size(6.dp, 76.dp).background(colors.accent.copy(.62f), CircleShape))
             }
@@ -227,10 +247,10 @@ fun BoxScope.Dock() {
                 Column(Modifier.padding(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Tool(Glyph.Close, t("Close", "Закрыть")) { rail = false }
                     Speed()
-                    Slider(speed, { changeSpeed(it, false) }, valueRange = .1f..5f, onValueChangeFinished = { changeSpeed(speed) })
+                    LiquidSlider(speed, { changeSpeed((it * 20).roundToInt() / 20f, false) }, valueRange = .1f..5f, onValueChangeFinished = { changeSpeed(speed) })
                     if (b.cells.size > 1) {
                         Txt(cellCount(index + 1, ru), 12, colors.sub)
-                        Slider(index.toFloat(), { index = it.roundToInt() }, valueRange = 0f..b.cells.lastIndex.toFloat(),
+                        LiquidSlider(index.toFloat(), { index = it.roundToInt() }, valueRange = 0f..b.cells.lastIndex.toFloat(),
                             onValueChangeFinished = { play(b, index) })
                     }
                     Row {

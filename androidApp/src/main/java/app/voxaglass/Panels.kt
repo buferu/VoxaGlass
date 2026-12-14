@@ -35,6 +35,7 @@ import android.provider.DocumentsContract
 import androidx.compose.ui.text.input.KeyboardType
 import java.text.DateFormat
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Studio.Panel(pip: () -> Unit) {
     val context = LocalContext.current
@@ -68,6 +69,7 @@ fun Studio.Panel(pip: () -> Unit) {
         Sheet.Find -> t("Find and replace", "Найти и заменить")
         Sheet.ImportUrl -> t("Import article", "Импорт статьи")
         Sheet.Sleep -> t("Sleep timer", "Таймер сна")
+        Sheet.Sound -> t("Sound studio", "Обработка звука")
         Sheet.None -> return
     }
     val shade = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -187,6 +189,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                     }
                                 }
                                 Sheet.Player -> if (b != null) FullPlayer(b)
+                                Sheet.Sound -> SoundEditor()
                                 Sheet.Sleep -> Strip {
                                     listOf(0, 5, 15, 30, 60).forEach { min ->
                                         Pill(if (min == 0) t("Off", "Выкл.") else "$min " + t("min", "мин"), min == sleep) {
@@ -195,12 +198,30 @@ fun Studio.Panel(pip: () -> Unit) {
                                     }
                                 }
                                 Sheet.Export -> if (b != null) {
-                                    Strip { Format.entries.forEach { f -> Pill(f.name, f == format) { format = f } } }
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Format.entries.forEach { f -> Pill(f.name, f == format) { format = f } }
+                                    }
                                     if (format == Format.MP4) {
-                                        Strip { listOf("9:16","16:9","1:1","4:5").forEach { ratio ->
-                                            Pill(ratio, video.ratio == ratio) { video = video.copy(ratio = ratio) }
-                                        } }
-                                        Strip {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                            Box(Modifier.width(90.dp).height(150.dp), Alignment.Center) {
+                                                Box(Modifier.aspectRatio(video.width.toFloat()/video.height)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(if (video.chroma) Color.Green else Color(0xff0f1d34)), Alignment.Center) {
+                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                        b.cells.first().words.take(3).forEachIndexed { i, token ->
+                                                            Txt(token.value, if (i == 1) 11 else 8,
+                                                                if (i == 1 && !video.chroma) Color(0xff6bffb8) else Color.White, true, lines = 1)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                listOf("9:16","16:9","1:1","4:5").forEach { ratio ->
+                                                    Pill(ratio, video.ratio == ratio) { video = video.copy(ratio = ratio) }
+                                                }
+                                            }
+                                        }
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Pill(video.fps.toString() + t(" fps", " кадр/с")) { video = video.copy(fps = if (video.fps == 60) 30 else 60) }
                                             Pill(if (video.hd) "1080p" else "540p") { video = video.copy(hd = !video.hd) }
                                             Pill(t("Chroma key", "Хромакей"), video.chroma) { video = video.copy(chroma = !video.chroma) }
@@ -317,15 +338,15 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
         Pill(t("Collapse", "Свернуть"), collapsed) { collapsed = !collapsed }
     }
     Txt(t("Speed", "Скорость") + "   " + pace.rate())
-    Slider(pace, { pace = it }, valueRange = .1f..5f)
+    LiquidSlider(pace, { pace = it }, valueRange = .1f..5f)
     Txt(t("Pause before", "Пауза до") + "   " + before + t(" ms", " мс"))
-    Slider(before.toFloat(), { before = (it / 50).roundToInt() * 50 }, valueRange = 0f..5000f)
+    LiquidSlider(before.toFloat(), { before = (it / 50).roundToInt() * 50 }, valueRange = 0f..5000f)
     Txt(t("Pause after", "Пауза после") + "   " + pause + t(" ms", " мс"))
-    Slider(pause.toFloat(), { pause = (it / 50).roundToInt() * 50 }, valueRange = 0f..5000f)
+    LiquidSlider(pause.toFloat(), { pause = (it / 50).roundToInt() * 50 }, valueRange = 0f..5000f)
     Txt(t("Pitch", "Высота тона") + "   " + pitch.roundToInt())
-    Slider(pitch, { pitch = it.roundToInt().toFloat() }, valueRange = -12f..12f)
+    LiquidSlider(pitch, { pitch = it.roundToInt().toFloat() }, valueRange = -12f..12f)
     Txt(t("Gain", "Усиление") + "   " + gain.roundToInt() + t(" dB", " дБ"))
-    Slider(gain, { gain = it.roundToInt().toFloat() }, valueRange = -24f..12f)
+    LiquidSlider(gain, { gain = it.roundToInt().toFloat() }, valueRange = -24f..12f)
     if (c != null) {
         RowAction(t("Duplicate", "Дублировать"), icon = Glyph.Add) {
             edit(b.cells.toMutableList().apply { add(selected + 1, c.copy(id = newId())) })
@@ -345,12 +366,26 @@ fun Studio.FullPlayer(b: Book) {
     val key = current.voice.ifEmpty { b.voice.ifEmpty { voice } }
     val v = voicesList.find { it.key == key }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        val scale by animateFloatAsState(if (word >= 0 && word % 2 == 0) 1.05f else .98f, spring(.82f, 340f), label = "beat")
-        Art(v?.art ?: R.drawable.globe, 152, Modifier.scale(scale))
+        val bands = if (playing) spectrum else emptyList()
+        val scale by animateFloatAsState(1f + (bands.maxOrNull() ?: 0f) * .12f, spring(.82f, 340f), label = "beat")
+        val tint = colors.accent
+        Box(Modifier.fillMaxWidth().height(142.dp), Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                for (i in 0 until 16) {
+                    val energy = bands.getOrElse(i) { .04f }
+                    val amplitude = 2.dp.toPx() + 42.dp.toPx() * energy
+                    for (side in listOf(-1, 1)) {
+                        val x = center.x + side * (64.dp.toPx() + (size.width / 2 - 76.dp.toPx()) * i / 16)
+                        drawLine(tint.copy(.35f + .6f * energy), Offset(x,center.y - amplitude), Offset(x,center.y + amplitude), 2.dp.toPx(), StrokeCap.Round)
+                    }
+                }
+            }
+            Art(v?.art ?: R.drawable.globe, 138, Modifier.scale(scale))
+        }
         Txt(v?.let(::label).orEmpty(), 15, colors.accent, true, Modifier.clickable { sheet = Sheet.Voice }.padding(8.dp))
         Words(current, index, b, true)
         val max = duration.takeIf { active?.id == b.id && it > 0 } ?: b.duration
-        Slider(time.toFloat().coerceAtMost(max.toFloat()), { if (active?.id == b.id) seek(it.toInt()) },
+        LiquidSlider(time.toFloat().coerceAtMost(max.toFloat()), { if (active?.id == b.id) seek(it.toInt()) },
             enabled = active?.id == b.id, valueRange = 0f..max.coerceAtLeast(1).toFloat())
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             Txt(time.timer(), 13, colors.sub)
@@ -363,7 +398,43 @@ fun Studio.FullPlayer(b: Book) {
             Tool(Glyph.Skip, t("Forward 5 seconds", "Вперёд на 5 секунд")) { seek(time + 5000) }
             Speed()
         }
-        RowAction(t("Sleep timer", "Таймер сна"), if (sleep > 0) "$sleep" else t("Off", "Выкл.")) { sheet = Sheet.Sleep }
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(t("Sound", "Звук"), mod = Modifier.weight(1f)) { sheet = Sheet.Sound }
+            Pill(if (sleep > 0) "$sleep " + t("min", "мин") else t("Sleep timer", "Таймер"), mod = Modifier.weight(1f)) { sheet = Sheet.Sleep }
+        }
         Action(t("Export studio", "Экспорт"), icon = Glyph.Send) { sheet = Sheet.Export }
+    }
+}
+
+@Composable
+private fun Studio.SoundEditor() {
+    var config by remember { mutableStateOf(sound) }
+    val flat = Sound()
+    val speechPreset = Sound(listOf(-6, -4, -2, 0, 0, 2, 3, 2, 0, -1), compress = true, gate = true)
+    val radio = Sound(listOf(0, 2, 3, 2, 1, 0, 1, -1, -2, -2), compress = true, room = 6)
+    Strip {
+        Pill(t("Flat", "Без эффектов"), config == flat) { config = flat }
+        Pill(t("Podcast", "Подкаст"), config == speechPreset) { config = speechPreset }
+        Pill(t("Warm radio", "Тёплый эфир"), config == radio) { config = radio }
+    }
+    Action(t("Apply to voice", "Применить к голосу")) {
+        if (exporting == -1) { applySound(config); sheet = Sheet.Player }
+        else message = t("Wait for export to finish", "Дождитесь окончания экспорта")
+    }
+    Strip {
+        Pill(t("Compressor", "Компрессор"), config.compress) { config = config.copy(compress = !config.compress) }
+        Pill(t("Noise gate", "Шумоподавление"), config.gate) { config = config.copy(gate = !config.gate) }
+    }
+    Txt(t("Room", "Реверберация") + "   " + config.room + "%", 14)
+    LiquidSlider(config.room.toFloat(), { config = config.copy(room = it.roundToInt()) }, valueRange = 0f..40f)
+    Txt(t("Equalizer", "Эквалайзер"), 18, bold = true)
+    frequencies.forEachIndexed { i, hz ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Txt(hz.toString() + t(" Hz", " Гц"), 13, colors.sub, mod = Modifier.width(72.dp))
+            LiquidSlider(config.bands[i].toFloat(), { value ->
+                config = config.copy(bands = config.bands.toMutableList().apply { set(i, value.roundToInt()) })
+            }, Modifier.weight(1f), valueRange = -9f..9f)
+            Txt(config.bands[i].toString() + t(" dB", " дБ"), 13, colors.accent, mod = Modifier.width(54.dp), center = true)
+        }
     }
 }

@@ -18,9 +18,10 @@ import kotlinx.coroutines.*
 
 enum class Sheet {
     Add, New, Edit, Details, Tools, Word, Voice, Speed, Player, Export, Language, Themes,
-    History, Source, Script, Folder, Dictionary, Find, ImportUrl, Sleep, None
+    History, Source, Script, Folder, Dictionary, Find, ImportUrl, Sleep, Sound, None
 }
 
+@Stable
 class Studio(val app: Application) : AndroidViewModel(app) {
     private val store = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val library = CompletableDeferred<Library>()
@@ -69,8 +70,30 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     var download by mutableStateOf("")
     var percent by mutableIntStateOf(0)
     private var transfer: Job? = null
-    val speech = Speech(app)
-    private val controller = MediaController.Builder(app, SessionToken(app, ComponentName(app, PlaybackService::class.java))).buildAsync()
+    var sound by mutableStateOf(Sound(
+        bands = List(10) { prefs.getInt("eq$it", 0) },
+        compress = prefs.getBoolean("compress", false),
+        gate = prefs.getBoolean("gate", false),
+        room = prefs.getInt("room", 0),
+    ))
+    val speech = Speech(app).also { it.sound = sound }
+    var spectrum by mutableStateOf<List<Float>>(emptyList())
+
+    fun applySound(next: Sound) {
+        sound = next
+        speech.sound = next
+        prefs.edit().apply {
+            next.bands.forEachIndexed { i, db -> putInt("eq$i", db) }
+            putBoolean("compress", next.compress)
+            putBoolean("gate", next.gate)
+            putInt("room", next.room)
+        }.apply()
+        if (playing && active?.id == book?.id) play(book, index, word.coerceAtLeast(0))
+    }
+    private val session = lazy {
+        MediaController.Builder(app, SessionToken(app, ComponentName(app, PlaybackService::class.java))).buildAsync()
+    }
+    private val controller get() = session.value
     private var playingJob: Job? = null
     private var sleepJob: Job? = null
     var sleep by mutableIntStateOf(0)
@@ -84,7 +107,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     var loop by mutableStateOf(false)
     var speed by mutableFloatStateOf(1f)
     var rtf by mutableDoubleStateOf(0.0)
-    private val player get() = if (controller.isDone && !controller.isCancelled) controller.get() else null
+    private val player get() = if (session.isInitialized() && controller.isDone && !controller.isCancelled) controller.get() else null
     private val clips = mutableListOf<Clip>()
 
     fun t(en: String, rus: String) = if (ru) rus else en
@@ -190,6 +213,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         player?.stop()
         player?.clearMediaItems()
         playing = false
+        spectrum = emptyList()
         loading = false
         active = null
         word = -1
@@ -239,6 +263,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                     clips.getOrNull(pos)?.let { clip ->
                         index = clip.segment.cell
                         val at = p.currentPosition.toInt()
+                        if (sheet == Sheet.Player) spectrum = clip.spectrum.getOrNull((at - clip.segment.pre) / 50).orEmpty()
                         word = clip.cues.lastOrNull { it.ms <= at }?.index ?: clip.segment.from
                         time = clips.take(pos).sumOf { it.duration } + at
                         duration = if (complete) clips.sumOf { it.duration } else maxOf(time, b.duration)
@@ -359,7 +384,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        MediaController.releaseFuture(controller)
+        if (session.isInitialized()) MediaController.releaseFuture(controller)
         if (library.isCompleted && !library.isCancelled) {
             CoroutineScope(store).launch { library.await().close(); store.close() }
         } else store.close()
