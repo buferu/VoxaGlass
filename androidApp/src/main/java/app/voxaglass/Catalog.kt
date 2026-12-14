@@ -12,9 +12,9 @@ import java.util.zip.ZipInputStream
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
-data class Remote(val source: String, val url: String, val hash: String, val name: String, val ru: String, val pack: Boolean)
+data class Remote(val source: String, val url: String, val hash: String, val name: String, val ru: String, val pack: Boolean, val profile: Voice? = null)
 
-private fun connection(text: String, github: Boolean = true): HttpURLConnection {
+internal fun connection(text: String, github: Boolean = true): HttpURLConnection {
     val url = URL(text)
     require(url.protocol == "https" && url.userInfo == null)
     if (github) require(url.host in setOf("raw.githubusercontent.com", "github.com", "objects.githubusercontent.com"))
@@ -59,8 +59,19 @@ fun sourceIndex(ctx: Context, url: String, offline: Boolean): List<Remote> {
             val name = o.getValue(if (kind == "voices") "name" else "title").jsonObject
             val hash = o.getValue("sha256").jsonPrimitive.content
             require(hash.matches(Regex("[0-9a-f]{64}")))
-            Remote(url, o.getValue("downloadUrl").jsonPrimitive.content, hash, name.getValue("en").jsonPrimitive.content,
-                name.getValue("ru").jsonPrimitive.content, kind == "voices")
+            val link = o.getValue("downloadUrl").jsonPrimitive.content
+            val en = name.getValue("en").jsonPrimitive.content
+            val ru = name.getValue("ru").jsonPrimitive.content
+            val profile = if (kind == "voices") {
+                val key = o.getValue("id").jsonPrimitive.content
+                require(key.matches(Regex("[a-zA-Z0-9_-]{1,72}")))
+                val sample = o.getValue("previewUrl").jsonPrimitive.content
+                require(sample.startsWith("https://"))
+                Voice(key, en, ru, R.drawable.pearl, category = o.getValue("category").jsonPrimitive.content,
+                    sample = sample, checksum = sample.toByteArray().sha256(),
+                    pack = VoicePack(0, hash, link), langCode = o.getValue("language").jsonPrimitive.content.take(2).lowercase())
+            } else null
+            Remote(url, link, hash, en, ru, kind == "voices", profile)
         }
     }
     if (fresh != null) { dest.writeText(fresh); etag.writeText(tag) }
@@ -81,6 +92,7 @@ suspend fun fetchVerified(ctx: Context, entry: Remote, report: (Int) -> Unit): F
             require(expected <= max)
             http.inputStream.use { input ->
                 FileOutputStream(part, append).use { output ->
+                    var last = -1
                     val bytes = ByteArray(65536)
                     while (true) {
                         currentCoroutineContext().ensureActive()
@@ -89,7 +101,10 @@ suspend fun fetchVerified(ctx: Context, entry: Remote, report: (Int) -> Unit): F
                         output.write(bytes, 0, size)
                         val length = output.channel.position()
                         require(length <= max)
-                        if (expected > 0) report((length * 100 / expected).toInt().coerceIn(0, 100))
+                        if (expected > 0) {
+                            val value = (length * 100 / expected).toInt().coerceIn(0, 100)
+                            if (value != last) { report(value); last = value }
+                        }
                     }
                 }
             }
@@ -130,7 +145,7 @@ fun installed(ctx: Context) = File(ctx.filesDir, "packs").listFiles().orEmpty().
     runCatching { packInfo(it) }.getOrNull()
 }
 
-private fun install(ctx: Context, zip: ZipInputStream): Voice {
+internal fun install(ctx: Context, zip: ZipInputStream, expected: String? = null): Voice {
     val stage = File(ctx.filesDir, "incoming-" + newId())
     check(stage.mkdir())
     try {
@@ -152,6 +167,7 @@ private fun install(ctx: Context, zip: ZipInputStream): Voice {
             }
         }
         val voice = packInfo(stage)
+        require(expected == null || voice.key == expected)
         val root = File(ctx.filesDir, "packs").apply { mkdirs() }
         check(stage.renameTo(root.resolve(voice.key)))
         return voice

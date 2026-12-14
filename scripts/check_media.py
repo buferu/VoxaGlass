@@ -8,7 +8,7 @@ import zipfile
 
 folder = Path(sys.argv[1])
 expected = {"test.wav", "test.mp3", "test.m4a", "test.mp4",
-            "en_US-libritts_r.wav", "en_US-ljspeech.wav", "ru_RU-denis.wav", "ru_RU-ruslan.wav"}
+            "en_US-ljspeech.wav"}
 missing = expected - {f.name for f in folder.iterdir()}
 assert not missing, missing
 durations = {}

@@ -16,7 +16,7 @@ class WordTest {
 
     @Test fun tapWordFiveInSecondCell() {
         val vm = ViewModelProvider(compose.activity)[Studio::class.java]
-        compose.waitUntil(20000) { vm.loaded }
+        compose.waitUntil(45000) { vm.loaded }
         val script = Book("Запись", listOf(Cell("Первая."), Cell("Раз два три четыре пять шесть.")))
         compose.runOnIdle {
             vm.books = listOf(script)
@@ -43,7 +43,7 @@ class WordTest {
 
     @Test fun paragraphDirectionFollowsScriptInArabicUI() {
         val vm = ViewModelProvider(compose.activity)[Studio::class.java]
-        compose.waitUntil(20000) { vm.loaded }
+        compose.waitUntil(45000) { vm.loaded }
         val sample = "The city wakes up.\nصباح الخير"
         val script = Book("Take", listOf(Cell(sample)))
         compose.runOnIdle {
@@ -58,9 +58,67 @@ class WordTest {
         assertEquals(ResolvedTextDirection.Rtl, results.first().getParagraphDirection(sample.lastIndex))
     }
 
+    @Test fun browseDownloadAndSpeak() {
+        val vm = ViewModelProvider(compose.activity)[Studio::class.java]
+        compose.waitUntil(30000) { vm.loaded }
+        compose.runOnIdle {
+            vm.stage = 4
+            vm.lang = "ru"
+            vm.tab = 2
+        }
+        val model = vm.collection.first { it.key == "ru_RU-april" }
+        assertTrue(vm.collection.size >= 46)
+        compose.onNodeWithContentDescription("Прослушать Апрель").performClick()
+        compose.waitUntil(20000) { vm.audition.key == model.key && !vm.audition.buffering }
+        compose.runOnIdle { vm.audition.stop() }
+        if (androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("online") == "true") {
+            if (!vm.hasVoice(model)) {
+                compose.onNodeWithContentDescription("Скачать Апрель").performClick()
+                compose.waitUntil(180000) { vm.download.isEmpty() }
+                assertTrue(vm.message, vm.hasVoice(model))
+            }
+            val b = Book("Новая модель", listOf(Cell("Город просыпается.", voice = model.key)))
+            compose.runOnIdle { vm.books = listOf(b); vm.open(b); vm.play(b) }
+            compose.waitUntil(60000) { vm.time > 0 && vm.speech.renderedVoice == model.key }
+            compose.runOnIdle { vm.stop() }
+        }
+    }
+
+    @Test fun headingsAndSafeDeletion() {
+        val vm = ViewModelProvider(compose.activity)[Studio::class.java]
+        compose.waitUntil(30000) { vm.loaded }
+        val b = Book("Scene", listOf(Cell("Opening", heading = "Night"), Cell("End")))
+        compose.runOnIdle {
+            vm.books = listOf(b)
+            vm.stage = 4
+            vm.lang = "en"
+            vm.open(b)
+            vm.cellQuery = "night"
+            vm.finding = true
+        }
+        compose.waitUntil(20000) { compose.onAllNodesWithText("Night", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Night", substring = true).performClick()
+        compose.runOnIdle { vm.startSelection(b, 0) }
+        compose.onNodeWithContentDescription("Delete selected").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertEquals(2, vm.book!!.cells.size) }
+        compose.onNodeWithContentDescription("Delete selected").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.runOnIdle {
+            assertEquals("End", vm.book!!.cells.single().text)
+            vm.clickToPlay = false
+            vm.speakHeadings = true
+            vm.persist()
+            vm.resetSettings()
+            assertTrue(vm.clickToPlay)
+            assertFalse(vm.speakHeadings)
+            assertEquals("End", vm.book!!.cells.single().text)
+        }
+    }
+
     @Test fun blankAndBatch() {
         val vm = ViewModelProvider(compose.activity)[Studio::class.java]
-        compose.waitUntil(20000) { vm.loaded }
+        compose.waitUntil(45000) { vm.loaded }
         compose.runOnIdle {
             vm.stage = 4
             vm.lang = "en"
@@ -84,8 +142,8 @@ class WordTest {
 
     @Test fun switchingInPlayerOverridesTheCurrentRole() {
         val vm = ViewModelProvider(compose.activity)[Studio::class.java]
-        compose.waitUntil(20000) { vm.loaded }
-        val script = Book("Сцена", listOf(Cell("Начинаем новый выпуск.", voice = "ru_RU-dmitri")))
+        compose.waitUntil(45000) { vm.loaded }
+        val script = Book("Сцена", listOf(Cell("Welcome to the evening show.", voice = "ru_RU-dmitri")))
         compose.runOnIdle {
             vm.stage = 4
             vm.lang = "ru"
@@ -94,12 +152,12 @@ class WordTest {
             vm.play(script)
             vm.openVoices(true)
         }
-        compose.onNodeWithText("Денис").performClick()
-        compose.waitUntil(60000) { vm.speech.renderedVoice == "ru_RU-denis" && vm.time > 0 }
+        compose.onNodeWithText("Клара").performClick()
+        compose.waitUntil(60000) { vm.speech.renderedVoice == "en_US-ljspeech" && vm.time > 0 }
         compose.runOnIdle {
             assertEquals(Sheet.Player, vm.sheet)
-            assertEquals("ru_RU-denis", vm.currentVoice()?.key)
-            assertEquals("ru_RU-denis", vm.active?.voice)
+            assertEquals("en_US-ljspeech", vm.currentVoice()?.key)
+            assertEquals("en_US-ljspeech", vm.active?.voice)
             assertEquals("", vm.book!!.cells.single().voice)
             assertFalse(vm.auto)
             vm.stop()

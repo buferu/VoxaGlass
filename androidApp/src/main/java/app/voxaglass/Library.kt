@@ -81,7 +81,11 @@ class Library(context: Context) : AutoCloseable {
         }
     }
 
-    fun save(b: Book) = transaction {
+    fun save(b: Book) = transaction { writeBook(b) }
+
+    fun saveTogether(books: List<Book>) = transaction { books.forEach(::writeBook) }
+
+    private fun writeBook(b: Book) {
         b.validate()
         val now = b.modified.toString()
         write(
@@ -108,7 +112,7 @@ class Library(context: Context) : AutoCloseable {
                 "INSERT INTO cells(id,notebook_id,sort_order,raw_text,director_note,updated_at) VALUES (?,?,?,?,?,?)",
                 key, b.id, i.toString(), c.text, c.note, now,
             )
-            write("INSERT INTO cells_fts VALUES (?,?,?,?)", key, b.id, c.text, c.note)
+            write("INSERT INTO cells_fts VALUES (?,?,?,?)", key, b.id, c.heading + "\n" + c.text, c.note)
         }
     }
 

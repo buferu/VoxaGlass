@@ -73,9 +73,19 @@ fun Studio.LibraryScreen() {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Header(s(R.string.notebooks), Glyph.Add, t("Add or import", "Добавить или импортировать")) { sheet = Sheet.Folder }
+        if (bookSelection.isEmpty()) {
+            Header(s(R.string.notebooks), Glyph.Add, t("Add or import", "Добавить или импортировать")) { sheet = Sheet.Folder }
+        } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Tool(Glyph.Close, t("Cancel", "Отмена")) { bookSelection = emptySet() }
+            Txt(bookSelection.size.toString(), 18, bold = true, mod = Modifier.weight(1f))
+            Pill(t("Select all", "Выбрать все"), compact = true) {
+                bookSelection = list.filter { it.deleted == 0L }.map { it.id }.toSet()
+            }
+            Tool(Glyph.Trash, t("Delete notebooks", "Удалить блокноты"), colors.danger) { requestTrash() }
+        }
         if (!loaded) { CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally)); return@Column }
         if (books.isEmpty()) { EmptyLibrary(); return@Column }
+        if (bookSelection.isEmpty()) {
         Field(search, t("Search notebooks and text", "Найти блокнот или фразу"), search = true, change = ::query)
         Spacer(Modifier.height(12.dp))
         Strip {
@@ -88,6 +98,7 @@ fun Studio.LibraryScreen() {
                 Box(Modifier.align(Alignment.Center)) { IconArt(Glyph.Trash, if (inTrash) colors.accent else colors.ink) }
             }
         }
+        }
         Spacer(Modifier.height(16.dp))
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -98,8 +109,10 @@ fun Studio.LibraryScreen() {
                     }
                 }
                 items(list, key = { it.id }) { b ->
-                    Glass(Modifier.fillMaxWidth().animateItem(), action = {
-                        if (b.deleted > 0) save(b.copy(deleted = 0L)) else open(b)
+                    fun mark() { bookSelection = if (b.id in bookSelection) bookSelection - b.id else bookSelection + b.id }
+                    Glass(Modifier.fillMaxWidth().animateItem(), picked = b.id in bookSelection, action = {
+                        if (bookSelection.isNotEmpty()) mark()
+                        else if (b.deleted > 0) save(b.copy(deleted = 0L)) else open(b)
                     }) {
                         Column(Modifier.padding(start = 18.dp, end = 12.dp, top = 7.dp, bottom = 18.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -107,15 +120,19 @@ fun Studio.LibraryScreen() {
                                 Spacer(Modifier.width(10.dp))
                                 Txt(b.title, 20, bold = true, mod = Modifier.weight(1f), lines = 2)
                                 if (b.deleted > 0) Txt(t("Restore", "Вернуть"), 14, colors.accent, true)
-                                else Tool(Glyph.Pin, pinned, if (b.pinned) colors.accent else colors.sub) { save(b.copy(pinned = !b.pinned)) }
+                                else {
+                                    if (bookSelection.isEmpty()) Tool(Glyph.Pin, pinned, if (b.pinned) colors.accent else colors.sub) { save(b.copy(pinned = !b.pinned)) }
+                                    Tool(if (b.id in bookSelection) Glyph.Tick else Glyph.Select,
+                                        t("Select notebook ", "Выбрать блокнот ") + b.title, colors.accent) { mark() }
+                                }
                             }
-                            val excerpt = b.cells.firstOrNull { it.text.contains(search, true) } ?: b.cells.firstOrNull()
+                            val excerpt = b.cells.firstOrNull { it.text.contains(search, true) || it.heading.contains(search, true) } ?: b.cells.firstOrNull()
                             Txt(excerpt?.text ?: t("Empty notebook", "Пустой блокнот"), 15, colors.sub, mod = Modifier.padding(end = 10.dp), lines = 2)
                             Spacer(Modifier.height(16.dp))
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 IconArt(Glyph.Wave, colors.accent, 16)
                                 Spacer(Modifier.width(7.dp))
-                                val v = voicesList.find { it.key == b.voice.ifEmpty { voice } }
+                                val v = collection.find { it.key == b.voice.ifEmpty { voice } }
                                 Txt(v?.let(::label).orEmpty(), 13, colors.accent, true, Modifier.weight(1f), lines = 1)
                                 Txt(cellCount(b.cells.size, ru) + "   ·   " + b.duration.timer(), 13, colors.sub, true)
                             }
@@ -157,6 +174,7 @@ fun Studio.CatalogScreen() {
     var scripts by rememberSaveable { mutableStateOf(false) }
     var q by rememberSaveable { mutableStateOf("") }
     val books = remember(ru) { templates(ru) }
+    val options = filteredVoices(q, installedOnly = false)
     Column {
         Header(s(R.string.catalog), Glyph.Add, t("Sources", "Источники")) { sheet = Sheet.Source }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -165,39 +183,17 @@ fun Studio.CatalogScreen() {
         }
         Spacer(Modifier.height(12.dp))
         Field(q, s(R.string.search), search = true) { q = it }
+        if (!scripts) VoiceTools(options.size)
         LazyColumn(contentPadding = PaddingValues(top = 16.dp, bottom = 194.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (q.isEmpty()) item {
-                Row(Modifier.fillMaxWidth().heightIn(min = 112.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Txt(if (scripts) t("Rehearsal room", "Репетиция") else t("Studio voices", "Голоса студии"), 23, bold = true)
-                        if (scripts) Txt(t("Ready to read", "Готовые тексты"), 14, colors.sub)
-                        else Txt(if (refreshRunning) t("Updating…", "Обновление…") else
-                            voicesList.size.toString() + t(" voices", " голосов") + " · " + catalogStatus.ifEmpty { t("Offline", "Локально") },
-                            14, colors.sub, mod = Modifier.clickable { syncProfiles(true) }.padding(vertical = 8.dp))
-                    }
-                    Art(if (scripts) R.drawable.pages else R.drawable.cinema, 116)
-                }
+                if (scripts) Txt(t("Rehearsal room", "Репетиция"), 22, bold = true)
+                else Txt(if (refreshRunning) t("Updating…", "Обновление…") else
+                    catalogStatus.ifEmpty { t("Offline", "Локально") } + " · " +
+                        t("Refresh catalog", "Обновить каталог"), 14, colors.accent,
+                    mod = Modifier.clickable { syncProfiles(true) }.padding(vertical = 8.dp))
             }
-            if (!scripts) items(voicesList.filter { (label(it) + it.key).contains(q, true) }, key = { it.key }) { v ->
-                val title = label(v)
-                val demo = remember(v) { Book(title, listOf(Cell(if (v.key.startsWith("ru")) "Вы слушаете мой голос. Начнём запись?" else "This is my voice. Shall we begin recording?", voice = v.key))) }
-                Glass(Modifier.fillMaxWidth().animateItem(), picked = voice == v.key, action = {
-                    chooseVoice(v)
-                }) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Portrait(v, 60)
-                        Column(Modifier.weight(1f)) {
-                            Txt(title, 18, bold = true)
-                            Txt(v.key.take(2).uppercase() + if (v in voices) "   ·   22.05 kHz" else "   ·   VITS", 13, colors.sub)
-                        }
-                        if (voice == v.key) IconArt(Glyph.Tick, colors.accent, 18)
-                        val live = active?.id == demo.id && (playing || loading)
-                        Tool(if (live) Glyph.Pause else Glyph.Play, t("Preview", "Прослушать"), colors.accent) {
-                            if (live) stop() else play(demo)
-                        }
-                    }
-                }
+            if (!scripts) items(options, key = { it.key }) { v ->
+                VoiceRow(v, Modifier.animateItem())
             } else items(books.filter { it.title.contains(q, true) }) { b ->
                 Glass(Modifier.fillMaxWidth(), action = { preview = b; sheet = Sheet.Script }) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,13 +203,13 @@ fun Studio.CatalogScreen() {
                     }
                 }
             }
-            items(catalog.filter { it.pack != scripts && t(it.name, it.ru).contains(q, true) }) { remote ->
+            val external = catalog.filter { scripts && !it.pack && t(it.name, it.ru).contains(q, true) }
+            items(external) { remote ->
                 RowAction(t(remote.name, remote.ru), if (download == remote.url) "$percent%  ·  " + t("Pause", "Пауза") else t("Get", "Скачать")) {
                     fetch(remote)
                 }
             }
-            if (q.isNotBlank() && (if (scripts) books.none { it.title.contains(q, true) } else voicesList.none { (label(it) + it.key).contains(q, true) })
-                && catalog.none { it.pack != scripts && t(it.name, it.ru).contains(q, true) }) item { Txt(t("No matches", "Ничего не найдено"), color = colors.sub) }
+            if ((if (scripts) books.none { it.title.contains(q, true) } else options.isEmpty()) && external.isEmpty()) item { Txt(t("No matches", "Ничего не найдено"), color = colors.sub) }
         }
     }
 }
@@ -243,7 +239,19 @@ fun Studio.Preferences() {
                     if (matches("язык language locale")) RowAction(s(R.string.language), languages.getValue(lang)) { sheet = Sheet.Language }
                     if (matches("тема цвет theme color glass стекло")) RowAction(s(R.string.theme), t("Choose", "Выбрать")) { sheet = Sheet.Themes }
                     if (matches("голос речь voice speech")) RowAction(t("Voice", "Голос"), voicesList.find { it.key == voice }?.let(::label).orEmpty()) { openVoices(false) }
-                    if (matches("automatic language язык автоматически речь авто")) RowAction(t("Detect RU / EN", "Определять русский и английский"), if (auto) on else off) { auto = !auto; persist() }
+                    if (matches("automatic language язык автоматически речь авто")) RowAction(t("Detect RU / EN", "Определять русский и английский"), if (auto) on else off) { auto = !auto; persist(); restartIfActive() }
+                    if (matches("заголовки озвучивать оглавления headings read")) RowAction(
+                        t("Read headings", "Озвучивать заголовки"), if (speakHeadings) on else off) {
+                        speakHeadings = !speakHeadings
+                        speech.headings = speakHeadings
+                        persist()
+                        restartIfActive()
+                    }
+                    if (matches("воспроизведение нажатием ячейка tap play cell")) RowAction(
+                        t("Tap to play", "Чтение по нажатию"), if (clickToPlay) on else off) {
+                        clickToPlay = !clickToPlay
+                        persist()
+                    }
                     if (matches("vibration haptic вибрация отклик")) RowAction(t("Haptics", "Виброотклик"), if (haptic) on else off) { haptic = !haptic; persist() }
                     if (matches("contrast контраст прозрачность transparency")) RowAction(t("High contrast", "Высокий контраст"), if (contrast) on else off) { contrast = !contrast; persist() }
                 }
@@ -259,7 +267,7 @@ fun Studio.Preferences() {
                     style = TextStyle(textDirection = TextDirection.Content),
                     color = colors.ink, lineHeight = (size * line).sp)
                 Txt(t("Size", "Размер") + "   $size", color = colors.sub)
-                LiquidSlider(size.toFloat(), { size = it.roundToInt() }, valueRange = 16f..48f, onValueChangeFinished = ::persist)
+                LiquidSlider(size.toFloat(), { size = it.roundToInt() }, valueRange = 16f..48f, whole = true, onValueChangeFinished = ::persist)
                 Txt(t("Line spacing", "Межстрочный интервал") + "   " + line.rate(), color = colors.sub)
                 LiquidSlider(line, { line = it }, valueRange = 1.15f..1.9f, onValueChangeFinished = ::persist)
             }
@@ -267,6 +275,12 @@ fun Studio.Preferences() {
             if (matches("каталог github sources источники catalog")) RowAction(t("GitHub sources", "Источники GitHub"), sources.size.toString()) { sheet = Sheet.Source }
             if (matches("память кэш cache storage")) RowAction(t("Clear audio cache", "Очистить кэш звука"), icon = Glyph.Trash) {
                 if (exporting == -1) scope.launch { stop(); speech.clear(); message = t("Cache cleared", "Кэш очищен") }
+            }
+            if (matches("updates github версия обновления")) UpdateSettings()
+            if (matches("сброс настройки defaults reset")) RowAction(t("Reset settings", "Сбросить настройки"), danger = true) {
+                confirmation = Confirmation(t("Restore defaults?", "Сбросить настройки?"),
+                    t("Notebooks and installed voices will stay on this device.",
+                        "Блокноты и установленные голоса останутся на устройстве."), t("Reset", "Сбросить"), ::resetSettings)
             }
             if (matches("производительность скорость performance benchmark тест")) {
                 RowAction(t("Test synthesis speed", "Проверить синтез"), if (rtf > 0) String.format(Locale.US, "RTF %.2f", rtf) else "", Glyph.Wave) {

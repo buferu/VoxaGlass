@@ -10,8 +10,8 @@ android {
         applicationId = "app.voxaglass"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-alpha.1"
+        versionCode = 3
+        versionName = "0.3.0-beta.1"
         ndk { abiFilters += providers.gradleProperty("onlyAbi").orNull?.let { listOf(it) }
             ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -32,8 +32,8 @@ android {
         }
         debug { applicationIdSuffix = ".debug" }
     }
-    sourceSets["main"].assets.srcDir("../catalog/studio")
-    buildFeatures { compose = true }
+    sourceSets["main"].assets.srcDirs("../catalog/studio", "../catalog/previews", "../catalog/samples")
+    buildFeatures { compose = true; buildConfig = true }
     bundle { language { enableSplit = false } }
     androidResources { noCompress += "onnx" }
     compileOptions {

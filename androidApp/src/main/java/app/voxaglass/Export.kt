@@ -13,11 +13,10 @@ enum class Format(val mime: String) {
     SRT("application/x-subrip"), VTT("text/vtt"), ASUF("application/vnd.voxaglass.asuf"), MD("text/markdown")
 }
 
-data class Video(val ratio: String = "9:16", val fps: Int = 60, val chroma: Boolean = false, val hd: Boolean = false) {
-    private val base get() = if (hd) 1080 else 540
-    val width get() = if (ratio == "16:9") base * 16 / 9 else base
+data class Video(val ratio: String = "9:16", val fps: Int = 60, val chroma: Boolean = false, val base: Int = 540) {
+    val width get() = if (ratio == "16:9") base * 8 / 9 * 2 else base
     val height get() = when (ratio) {
-        "9:16" -> base * 16 / 9
+        "9:16" -> base * 8 / 9 * 2
         "4:5" -> (base * 5 / 8) * 2
         else -> base
     }
@@ -29,9 +28,11 @@ suspend fun renderFile(
 ) = withContext(Dispatchers.IO) {
     when (format) {
         Format.ASUF -> ProjectArchive.write(book, dest.outputStream())
-        Format.MD -> dest.writeText("# " + book.title + "\n\n" + book.text)
+        Format.MD -> dest.writeText("# " + book.title + "\n\n" + book.cells.joinToString("\n\n") {
+            (if (it.heading.isBlank()) "" else "## " + it.heading + "\n\n") + it.text
+        })
         else -> {
-            val parts = book.segments()
+            val parts = book.segments(headings = speech.headings)
             require(parts.isNotEmpty())
             var frames = 0L
             val cues = mutableListOf<Cue>()
@@ -115,7 +116,7 @@ private suspend fun mux(dest: File, raw: File, cues: List<Cue>, spec: Video?, pr
     val video = spec?.let {
         MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, it.width, it.height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            setInteger(MediaFormat.KEY_BIT_RATE, if (it.hd) 6_000_000 else 2_500_000)
+            setInteger(MediaFormat.KEY_BIT_RATE, if (it.base >= 720) 6_000_000 else 2_500_000)
             setInteger(MediaFormat.KEY_FRAME_RATE, it.fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
         }

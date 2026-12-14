@@ -42,6 +42,11 @@ import androidx.core.view.WindowCompat
 class MainActivity : ComponentActivity() {
     private val vm: Studio by viewModels()
     private var pip by mutableStateOf(false)
+    override fun onResume() {
+        super.onResume()
+        if (vm.stage == 4) vm.checkUpdates()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -62,6 +67,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(vm.stage, vm.loaded) {
+                if (vm.stage == 4 && vm.loaded) vm.checkUpdates()
                 if (vm.stage == 4 && vm.loaded && intent.action == Intent.ACTION_VIEW) {
                     intent.data?.takeIf { it.scheme == "content" }?.let(vm::import)
                     intent.action = null
@@ -92,6 +98,8 @@ class MainActivity : ComponentActivity() {
                                     enterPictureInPictureMode(PictureInPictureParams.Builder().build())
                                 } else vm.message = vm.t("Picture-in-picture unavailable", "Режим «Картинка в картинке» недоступен")
                             }
+                            vm.ConfirmDialog()
+                            if (vm.stage == 4 && vm.sheet == Sheet.None && vm.confirmation == null) vm.UpdateNotice()
                             if (vm.message.isNotEmpty()) {
                                 LaunchedEffect(vm.message) { delay(3600); vm.message = "" }
                                 Glass(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(20.dp), z = 3,
@@ -101,9 +109,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            BackHandler(vm.sheet != Sheet.None || vm.selection.isNotEmpty() || vm.zen || vm.tab != 0 || vm.stage in 1..3) {
+            LaunchedEffect(vm.tab) {
+                if (vm.tab != 0) vm.bookSelection = emptySet()
+            }
+            BackHandler(vm.sheet != Sheet.None || vm.finding || vm.bookSelection.isNotEmpty() || vm.selection.isNotEmpty() || vm.zen || vm.tab != 0 || vm.stage in 1..3) {
                 when {
                     vm.sheet != Sheet.None -> vm.dismissPanel()
+                    vm.finding -> { vm.finding = false; vm.cellQuery = "" }
+                    vm.bookSelection.isNotEmpty() -> vm.bookSelection = emptySet()
                     vm.selection.isNotEmpty() -> vm.selection = emptySet()
                     vm.zen -> vm.zen = false
                     vm.stage in 1..3 -> vm.stage--
@@ -173,7 +186,7 @@ fun Studio.Introduction() {
                     Spacer(Modifier.height(if (compact) 6.dp else 22.dp))
                     LanguageList(Modifier.weight(1f)) {
                         lang = it
-                        voice = if (ru) voices[0].key else voices[3].key
+                        voice = if (ru) voices[0].key else voices[1].key
                         if (haptic) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                 }

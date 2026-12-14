@@ -173,6 +173,7 @@ fun Txt(
 }
 
 enum class Glyph(val svg: String) {
+    Download("M12 3V16M6 10L12 16L18 10M4 16V20H20V16"),
     Select("M8 3H5Q3 3 3 5V19Q3 21 5 21H19Q21 21 21 19V12M8 11L12 15L21 4"),
     Books("M5 3H18Q20 3 20 5V21H6Q3 21 3 18V6Q3 3 5 3ZM3 18Q3 15 6 15H20M8 3V15"),
     Wave("M2 10V14M6 6V18M10 3V21M14 8V16M18 5V19M22 10V14"),
@@ -245,9 +246,11 @@ fun LiquidSlider(
     value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     onValueChangeFinished: (() -> Unit)? = null,
+    exact: Boolean = true, whole: Boolean = false, offset: Int = 0,
 ) {
     val c = colors
-    Slider(value, onValueChange, modifier, enabled = enabled, valueRange = valueRange,
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Slider(value, onValueChange, Modifier.weight(1f), enabled = enabled, valueRange = valueRange,
         onValueChangeFinished = onValueChangeFinished,
         thumb = {
             Box(Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(Brush.linearGradient(
@@ -259,6 +262,17 @@ fun LiquidSlider(
                 Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(c.accent))
             }
         })
+        if (exact) {
+            var editing by remember { mutableStateOf(false) }
+            val vm = LocalStudio.current
+            Tool(Glyph.Edit, vm.t("Enter value", "Ввести значение"), c.accent) { if (enabled) editing = true }
+            if (editing) vm.NumberEntry(value + offset, (valueRange.start + offset)..(valueRange.endInclusive + offset),
+                whole, { editing = false }) {
+                onValueChange(it - offset)
+                onValueChangeFinished?.invoke()
+            }
+        }
+    }
 }
 
 @Composable

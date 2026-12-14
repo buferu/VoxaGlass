@@ -2,19 +2,18 @@ package app.voxaglass
 
 import android.content.Context
 import android.util.AtomicFile
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.dp
+import java.io.File
 import app.voxaglass.core.codec
 import java.net.HttpURLConnection
 import java.net.URL
@@ -22,36 +21,56 @@ import kotlinx.serialization.json.*
 
 private const val BANK = "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/studio/bank.json"
 
+data class VoicePack(val size: Long, val sha: String, val url: String)
+
+private val voiceId = Regex("[a-z]{2}_[A-Z]{2}-[a-z0-9_-]{1,60}")
+private val checksum = Regex("[a-f0-9]{64}")
+
 internal fun parseStudio(raw: String): List<Voice> {
     val root = codec.parseToJsonElement(raw).jsonObject
-    require(root.getValue("version").jsonPrimitive.int == 1)
+    require(root.getValue("version").jsonPrimitive.int == 2)
+    val packs = root.getValue("packages").jsonObject.mapValues { (id, value) ->
+        val pack = value.jsonObject
+        val file = pack.getValue("file").jsonPrimitive.content
+        val sha = pack.getValue("sha256").jsonPrimitive.content
+        val bytes = pack.getValue("bytes").jsonPrimitive.long
+        require(voiceId.matches(id) && file == "$id.vpack" && checksum.matches(sha) && bytes in 4096L..180_000_000L)
+        VoicePack(bytes, sha, "https://github.com/buferu/VoxaGlass/releases/download/bank-2/$file")
+    }
     val ids = mutableSetOf<String>()
-    val slots = mutableSetOf<Int>()
     val entries = root.getValue("voices").jsonArray.map { element ->
         val item = element.jsonObject
-        val id = item.getValue("id").jsonPrimitive.content
-        val model = item.getValue("model").jsonPrimitive.content
-        val preset = voices.first { it.key == model }
-        val slot = item.getValue("portrait").jsonPrimitive.int
-        val speaker = item.getValue("speaker").jsonPrimitive.int
-        val pitch = item.getValue("pitch").jsonPrimitive.float
-        val tempo = item.getValue("tempo").jsonPrimitive.float
-        val name = item.getValue("name").jsonObject
-        fun label(lang: String) = name.getValue(lang).jsonPrimitive.content.also {
+        fun field(key: String) = item.getValue(key).jsonPrimitive.content
+        val id = field("id")
+        val model = field("model")
+        val speaker = field("speaker").toInt()
+        val pitch = field("pitch").toFloat()
+        val tempo = field("tempo").toFloat()
+        val names = item.getValue("name").jsonObject
+        fun label(lang: String) = names.getValue(lang).jsonPrimitive.content.also {
             require(it.isNotBlank() && it.length <= 48 && it.none(Char::isISOControl))
         }
-        require(id.matches(Regex("[a-z]{2}_[A-Z]{2}-[a-z0-9_-]+")) && ids.add(id))
-        require(id.take(5) == model.take(5) && slot in 0..35 && slots.add(slot))
+        require(voiceId.matches(id) && ids.add(id) && id.take(5) == model.take(5))
+        require(model in packs || voices.any { it.key == model })
         require(speaker in 0..(if (model == "en_US-libritts_r") 903 else 0))
         require(pitch in -6f..6f && tempo in .65f..1.5f)
-        Voice(id, label("en"), label("ru"), preset.art, speaker, model, slot, pitch, tempo)
+        require(field("preview").matches(Regex("catalog/(samples|previews)/[A-Za-z0-9_-]+\\.ogg")))
+        require(checksum.matches(field("sha256")) && field("category") in setOf("anime","studio","character","retro"))
+        Voice(id, label("en"), label("ru"), R.drawable.pearl, speaker, model, pitch, tempo,
+            field("category"), field("preview"), field("sha256"), packs[model])
     }
-    require(voices.all { base -> entries.any { it.key == base.key && it.model == base.key } })
+    require(voices.all { base -> entries.any { it.key == base.key && it.model == base.key && it.pack == null } })
     require(entries.distinctBy { it.model to it.speaker }.size == entries.size)
     return entries
 }
 
-private fun cache(ctx: Context) = AtomicFile(ctx.filesDir.resolve("studio-voices.json"))
+internal fun localModel(ctx: Context, key: String): File? {
+    require(key.matches(Regex("[A-Za-z0-9_-]{1,72}")))
+    return listOf(ctx.filesDir.resolve("packs/$key"), ctx.noBackupFilesDir.resolve("speech-1/$key"))
+        .firstOrNull { it.resolve("model.onnx").length() > 4096 && it.resolve("tokens.txt").length() > 0 }
+}
+
+private fun cache(ctx: Context) = AtomicFile(ctx.filesDir.resolve("studio-voices-v2.json"))
 
 fun studioProfiles(ctx: Context): List<Voice> =
     runCatching { parseStudio(cache(ctx).readFully().decodeToString()) }.getOrElse {
@@ -64,7 +83,7 @@ fun refreshStudio(ctx: Context): List<Voice> {
     http.connectTimeout = 7000
     http.readTimeout = 10000
     try {
-        prefs.getString("bank_etag", null)?.let { http.setRequestProperty("If-None-Match", it) }
+        prefs.getString("bank_etag_v2", null)?.let { http.setRequestProperty("If-None-Match", it) }
         if (http.responseCode == 304) return studioProfiles(ctx)
         check(http.responseCode == 200)
         val data = http.inputStream.use { it.limited(256000) }
@@ -78,31 +97,33 @@ fun refreshStudio(ctx: Context): List<Voice> {
             target.failWrite(stream)
             throw e
         }
-        prefs.edit().putString("bank_etag", http.getHeaderField("ETag")).apply()
+        prefs.edit().putString("bank_etag_v2", http.getHeaderField("ETag")).apply()
         return parsed
     } finally { http.disconnect() }
 }
 
-private var portraitSheet: ImageBitmap? = null
-
+// Monograms stay sharp at every density. The signal around the edge is stable for each speaker.
+private val inks = listOf(0xff134471, 0xff863550, 0xff28655e, 0xff623e87, 0xff963c29, 0xff344476, 0xff126482)
 @Composable
 fun Portrait(profile: Voice?, size: Int, modifier: Modifier = Modifier) {
-    val slot = profile?.portrait ?: -1
-    if (slot < 0) {
-        Art(profile?.art ?: R.drawable.globe, size, modifier)
-        return
+    val key = profile?.key.orEmpty()
+    val seed = key.hashCode().ushr(1)
+    val tone = Color(inks[seed % inks.size])
+    val name = if (LocalStudio.current.ru) profile?.ru else profile?.en
+    val glyph = name.orEmpty().take(2).uppercase()
+    Box(modifier.size(size.dp).clip(CircleShape).background(Brush.linearGradient(listOf(tone, tone.copy(alpha = .88f)))),
+        contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = this.size.minDimension * .44f
+            repeat(44) { i ->
+                val angle = (i * Math.PI / 22).toFloat()
+                val unit = Offset(kotlin.math.cos(angle), kotlin.math.sin(angle))
+                val length = if ((seed shr (i % 24)) and 1 == 1) .14f else .05f
+                drawLine(Color.White.copy(.65f), center + unit * r, center + unit * r * (1f - length),
+                    r * .035f, StrokeCap.Round)
+            }
+        }
+        Txt(glyph, (size * .30f).toInt(), Color.White, true, center = true, lines = 1)
     }
-    val resources = LocalContext.current.resources
-    val atlas = remember(resources) {
-        portraitSheet ?: android.graphics.BitmapFactory.decodeResource(resources, R.drawable.portraits)
-            .asImageBitmap().also { portraitSheet = it }
-    }
-    val painter = remember(atlas, slot) {
-        val width = atlas.width / 6
-        val height = atlas.height / 6
-        val pad = width / 28
-        BitmapPainter(atlas, IntOffset(slot % 6 * width + pad, slot / 6 * height + pad),
-            IntSize(width - pad * 2, height - pad * 2))
-    }
-    Image(painter, null, modifier.size(size.dp).clip(CircleShape))
+
 }

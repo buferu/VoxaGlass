@@ -23,6 +23,8 @@ enum class Sheet {
 
 @Stable
 class Studio(val app: Application) : AndroidViewModel(app) {
+    val releases = ReleaseCheck(app)
+    fun checkUpdates(manual: Boolean = false) = releases.check(viewModelScope, manual)
     private val store = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val library = CompletableDeferred<Library>()
     private val prefs = app.getSharedPreferences("studio", Context.MODE_PRIVATE)
@@ -33,9 +35,17 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     var theme by mutableIntStateOf(prefs.getInt("theme", 0))
     var profile by mutableIntStateOf(prefs.getInt("profile", 1))
     var selection by mutableStateOf<Set<String>>(emptySet())
+    var speakHeadings by mutableStateOf(prefs.getBoolean("speakHeadings", false))
+    var clickToPlay by mutableStateOf(prefs.getBoolean("clickToPlay", true))
+    var bookSelection by mutableStateOf<Set<String>>(emptySet())
+    var confirmation by mutableStateOf<Confirmation?>(null)
+    var finding by mutableStateOf(false)
+    var cellQuery by mutableStateOf("")
+    var jumpTo by mutableIntStateOf(-1)
+    var readingHeading by mutableStateOf(false)
     var haptic by mutableStateOf(prefs.getBoolean("haptic", true))
     var contrast by mutableStateOf(prefs.getBoolean("contrast", false))
-    var voice by mutableStateOf(prefs.getString("voice", null) ?: if (ru) voices[0].key else voices[3].key)
+    var voice by mutableStateOf(prefs.getString("voice", null) ?: if (ru) voices[0].key else voices[1].key)
     var auto by mutableStateOf(prefs.getBoolean("auto", true))
     var font by mutableIntStateOf(prefs.getInt("font", 0))
     var size by mutableIntStateOf(prefs.getInt("size", 24))
@@ -66,7 +76,14 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     var matches by mutableStateOf<Set<String>>(emptySet())
     var activeFilter by mutableStateOf("")
     var preview by mutableStateOf<Book?>(null)
+    var collection by mutableStateOf(voices)
+        private set
     var voicesList by mutableStateOf(voices)
+        private set
+    val audition = Audition(app)
+    private var available by mutableStateOf(emptySet<String>())
+    var filters by mutableStateOf(VoiceFilters())
+    var filterOpen by mutableStateOf(false)
     var sources by mutableStateOf(prefs.getStringSet("sources", null).orEmpty().toList())
     var catalog by mutableStateOf<List<Remote>>(emptyList())
     var download by mutableStateOf("")
@@ -78,7 +95,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         gate = prefs.getBoolean("gate", false),
         room = prefs.getInt("room", 0),
     ))
-    val speech = Speech(app).also { it.sound = sound }
+    val speech = Speech(app).also { it.sound = sound; it.headings = speakHeadings }
     val lensSource by lazy { app.resources.openRawResource(R.raw.liquid).bufferedReader().use { it.readText() } }
     var spectrum by mutableStateOf<List<Float>>(emptyList())
 
@@ -131,8 +148,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 books = withContext(store) { repo.all() }
                 if (book == null) currentId = books.firstOrNull { it.deleted == 0L && !it.archived }?.id
                 speed = book?.speed ?: 1f
-                setProfiles(withContext(store) { studioProfiles(app) + installed(app) })
-                catalog = withContext(store) { sources.flatMap { sourceIndex(app, it, true) } }
+                catalog = withContext(store) { sources.flatMap { runCatching { sourceIndex(app, it, true) }.getOrDefault(emptyList()) } }
+                setProfiles(loadProfiles())
                 loaded = true
             }.onFailure { library.completeExceptionally(it); fail(it) }
         }
@@ -150,6 +167,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             putFloat("line", line)
             putInt("profile", profile)
             putBoolean("contrast", contrast)
+            putBoolean("speakHeadings", speakHeadings)
+            putBoolean("clickToPlay", clickToPlay)
             putBoolean("haptic", haptic)
             putString("saf", targetFolder)
             putStringSet("sources", sources.toSet())
@@ -180,6 +199,10 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     fun open(b: Book) {
         if (active?.id != b.id) stop()
         currentId = b.id
+        bookSelection = emptySet()
+        finding = false
+        cellQuery = ""
+        jumpTo = -1
         zen = false
         speed = b.speed
         selection = emptySet()
@@ -196,6 +219,68 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             val result = withContext(store) { library.await().search(q) }
             if (q == search) matches = result
         }
+    }
+
+    fun trashSelected() {
+        val now = System.currentTimeMillis()
+        val ids = bookSelection
+        val changed = books.filter { it.deleted == 0L && it.id in ids }.map { it.copy(deleted = now, modified = now) }
+        if (changed.isEmpty()) return
+        bookSelection = emptySet()
+        if (active?.id in ids) stop()
+        viewModelScope.launch {
+            runCatching {
+                withContext(store) { library.await().saveTogether(changed) }
+                books = books.map { if (it.id in ids) it.copy(deleted = now, modified = now) else it }
+                if (currentId in ids) {
+                    currentId = books.firstOrNull { it.deleted == 0L && !it.archived }?.id
+                    persist()
+                }
+                message = t("Moved to trash", "Перемещено в корзину")
+            }.onFailure(::fail)
+        }
+    }
+
+    fun restartIfActive() {
+        val b = active ?: return
+        val paused = if (loading) preparingPaused else player?.playWhenReady != true
+        if (word >= 0) play(b, index, word.coerceAtLeast(0), singleCell, paused)
+    }
+
+    fun resetSettings() {
+        stop()
+        timer(0)
+        transfer?.cancel()
+        prefs.edit().clear().apply()
+        releases.reset()
+        lang = system
+        voice = if (ru) voices[0].key else voices[1].key
+        theme = 0
+        profile = 1
+        font = 0
+        size = 24
+        line = 1.4f
+        clickToPlay = true
+        speakHeadings = false
+        speech.headings = false
+        filters = VoiceFilters()
+        contrast = false
+        auto = true
+        haptic = true
+        loop = false
+        mirror = false
+        zen = false
+        video = Video()
+        format = Format.WAV
+        targetFolder = null
+        sources = emptyList()
+        catalog = emptyList()
+        viewModelScope.launch { setProfiles(loadProfiles()) }
+        activeFilter = ""
+        query("")
+        applySound(Sound())
+        persist()
+        message = t("Settings restored", "Настройки сброшены")
     }
 
     fun versions() {
@@ -216,9 +301,56 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         sheet = Sheet.None
     }
 
-    private fun setProfiles(list: List<Voice>) {
-        voicesList = list.distinctBy { it.key }
+    private suspend fun loadProfiles(refresh: Boolean = false) = withContext(Dispatchers.IO) {
+        val bank = if (refresh) refreshStudio(app) else studioProfiles(app)
+        val list = (bank + catalog.mapNotNull { it.profile } + installed(app)).distinctBy { it.key }
+        list to list.filter { it.pack == null || localModel(app, it.model) != null }.map { it.key }.toSet()
+    }
+
+    private fun setProfiles(data: Pair<List<Voice>, Set<String>>) {
+        collection = data.first
+        available = data.second
+        voicesList = collection.filter { it.key in available }
         speech.profiles = voicesList
+    }
+
+    fun hasVoice(v: Voice) = v.key in available
+
+    fun installVoice(v: Voice) {
+        val pack = v.pack ?: return
+        if (download == pack.url) { transfer?.cancel(); return }
+        if (download.isNotEmpty()) { message = t("A download is in progress", "Дождитесь загрузки"); return }
+        percent = 0
+        download = pack.url
+        transfer = viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val entry = Remote("bank-2", pack.url, pack.sha, v.en, v.ru, true)
+                    val archive = fetchVerified(app, entry) { percent = it }
+                    try {
+                        ensureActive()
+                        check(pack.size == 0L || archive.length() == pack.size)
+                        java.util.zip.ZipInputStream(archive.inputStream().buffered()).use { install(app, it, v.model) }
+                    } finally { archive.delete() }
+                }
+                setProfiles(loadProfiles())
+                message = label(v) + t(" is ready", " · Установлено")
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                message = t("Download failed. Tap the arrow to retry.", "Загрузка не удалась. Нажмите стрелку ещё раз.")
+            } finally { download = "" }
+        }
+    }
+
+    fun listen(v: Voice) {
+        if (v.sample.isEmpty()) {
+            play(Book(label(v), listOf(Cell(if (v.key.startsWith("ru")) "Проверка голоса." else "This is a sound check.", voice = v.key))))
+            return
+        }
+        if (player?.playWhenReady == true) player?.pause()
+        audition.toggle(v, viewModelScope) {
+            message = t("Preview unavailable. Check your connection.", "Пример недоступен. Проверьте соединение.")
+        }
     }
 
     private var lastRefresh = 0L
@@ -227,7 +359,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         refreshRunning = true
         viewModelScope.launch {
             try {
-                setProfiles(withContext(Dispatchers.IO) { refreshStudio(app) + installed(app) })
+                setProfiles(loadProfiles(refresh = true))
                 lastRefresh = System.currentTimeMillis()
                 catalogStatus = "GitHub"
             } catch (e: Exception) {
@@ -241,7 +373,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         val c = b?.cells?.getOrNull(index)
         val chosen = b?.voice.orEmpty().ifEmpty { voice }
         val id = c?.voice.orEmpty().ifEmpty { voiceFor(c?.text.orEmpty(), chosen, auto) }
-        return voicesList.find { it.key == id }
+        return collection.find { it.key == id }
     }
 
     fun openVoices(playerContext: Boolean) {
@@ -282,11 +414,13 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     fun stop() {
+        audition.stop()
         playingJob?.cancel()
         player?.stop()
         player?.clearMediaItems()
         playing = false
         spectrum = emptyList()
+        readingHeading = false
         loading = false
         active = null
         word = -1
@@ -311,8 +445,17 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             try {
                 while (!controller.isDone) delay(25)
                 val p = requireNotNull(player)
-                val parts = withContext(Dispatchers.Default) { b.segments(cell, from, single) }
+                val parts = withContext(Dispatchers.Default) { b.segments(cell, from, single, speakHeadings) }
                 require(parts.isNotEmpty())
+                val missing = parts.firstNotNullOfOrNull { part ->
+                    val key = b.cells[part.cell].voice.ifEmpty { voiceFor(part.text, b.voice.ifEmpty { chosen }, detect) }
+                    collection.firstOrNull { it.key == key && !hasVoice(it) }
+                }
+                if (missing != null) {
+                    stop()
+                    message = t("Install the voice in Catalog", "Установите голос в каталоге") + " · " + label(missing)
+                    return@launch
+                }
                 // Running offsets keep each playhead update constant-time on long scripts.
                 val offsets = IntArray(parts.size + 1)
                 duration = b.duration
@@ -344,7 +487,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                         index = clip.segment.cell
                         val at = p.currentPosition.toInt()
                         if (sheet == Sheet.Player) spectrum = clip.spectrum.getOrNull((at - clip.segment.pre) / 50).orEmpty()
-                        word = clip.cues.lastOrNull { it.ms <= at }?.index ?: clip.segment.from
+                        readingHeading = clip.segment.heading
+                        word = if (readingHeading) 0 else clip.cues.lastOrNull { it.ms <= at }?.index ?: clip.segment.from
                         time = offsets[pos] + at
                         duration = if (complete) offsets.last() else maxOf(time, b.duration)
                     }
@@ -359,6 +503,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                     delay(if (playing) 50 else 120)
                 }
                 playing = false
+                readingHeading = false
                 word = -1
             } catch (e: Exception) {
                 if (e !is CancellationException) { loading = false; active = null; playing = false; fail(e) }
@@ -430,11 +575,18 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 val result = withContext(Dispatchers.IO) { importFile(app, uri) }
                 when (result) {
                     is Book -> save(result.copy(id = newId(), deleted = 0L, archived = false), true)
-                    is Voice -> { setProfiles(withContext(Dispatchers.IO) { studioProfiles(app) + installed(app) }); sheet = Sheet.Voice }
+                    is Voice -> { setProfiles(loadProfiles()); sheet = Sheet.Voice }
                     is String -> { draft = result; sheet = Sheet.New }
                 }
             }.onFailure(::fail)
         }
+    }
+
+    fun removeSource(src: String) {
+        sources = sources - src
+        catalog = catalog.filterNot { it.source == src }
+        persist()
+        viewModelScope.launch { setProfiles(loadProfiles()) }
     }
 
     fun source(url: String, article: Boolean = false) {
@@ -447,6 +599,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                     val entries = withContext(Dispatchers.IO) { sourceIndex(app, url, false) }
                     sources = (sources + url).distinct()
                     catalog = catalog.filterNot { it.source == url } + entries
+                    setProfiles(loadProfiles())
                     persist()
                     sheet = Sheet.None
                 }
@@ -455,7 +608,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     fun fetch(entry: Remote) {
-        if (download.isNotEmpty()) { transfer?.cancel(); return }
+        if (download.isNotEmpty()) { if (download == entry.url) transfer?.cancel(); return }
         percent = 0
         download = entry.url
         transfer = viewModelScope.launch {
@@ -469,6 +622,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        audition.stop()
         if (session.isInitialized()) MediaController.releaseFuture(controller)
         if (library.isCompleted && !library.isCancelled) {
             CoroutineScope(store).launch { library.await().close(); store.close() }

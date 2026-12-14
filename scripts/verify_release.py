@@ -1,6 +1,7 @@
 """Verify the checksum inventory and actual ABI/model contents of all release packages."""
 from pathlib import Path
 import hashlib
+import json
 import re
 import sys
 import zipfile
@@ -9,7 +10,7 @@ folder = Path(sys.argv[1])
 sums = (folder / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines()
 assert len(sums) == 3
 expected = {"universal.apk", "arm64-v8a.apk", ".aab"}
-voices = {"ru_RU-dmitri", "ru_RU-denis", "ru_RU-ruslan", "en_US-ljspeech", "en_US-libritts_r"}
+voices = {"ru_RU-dmitri", "en_US-ljspeech"}
 abis = {"arm64-v8a", "armeabi-v7a", "x86_64"}
 for line in sums:
     digest, filename = line.split("  ")
@@ -24,6 +25,9 @@ for line in sums:
         assert archive.testzip() is None
         assert archive.read(prefix + "assets/bank.json") == Path("catalog/studio/bank.json").read_bytes()
         files = set(archive.namelist())
+        for row in json.loads(archive.read(prefix + "assets/bank.json"))["voices"]:
+            data = archive.read(prefix + "assets/" + Path(row["preview"]).name)
+            assert hashlib.sha256(data).hexdigest() == row["sha256"]
         libs = {f.split("/")[-2] for f in files if f.endswith("/libsherpa-onnx-jni.so")}
         assert libs == ({"arm64-v8a"} if variant == "arm64-v8a.apk" else abis), libs
         assert {f.split("/")[-2] for f in files if f.endswith("/model.onnx")} == voices

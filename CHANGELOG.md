@@ -1,17 +1,18 @@
-# VoxaGlass 0.2.0-alpha.1
+# VoxaGlass 0.3.0-beta.1
 
-Закрытая сборка для Android 8 и новее. Доступны 36 голосов с портретами, поиском и обновлением каталога с GitHub. Все пять моделей работают без сети. Синтез, хранение блокнотов и экспорт выполняются на устройстве.
+Публичная бета для Android 8+. В комплект входят Дмитрий и Клара. Остальные голоса устанавливаются из [банка голосов](https://github.com/buferu/VoxaGlass/releases/tag/bank-2). Синтез, хранение блокнотов и экспорт выполняются на устройстве.
 
 [Сравнить голоса](https://github.com/buferu/VoxaGlass/blob/main/docs/CATALOG.md#встроенные-голоса) · [Снимки экранов и измерения](https://github.com/buferu/VoxaGlass/blob/main/docs/QA.md) · [Сообщить об ошибке](https://github.com/buferu/VoxaGlass/issues/new?template=android.yml)
 
 ### Что попробовать
 
-- Откройте **Каталог → Тексты → Вечерний эфир**. Добавьте сценарий в блокноты и коснитесь слова во второй ячейке.
-- Коснитесь портрета в плеере и выберите другого диктора. Чтение продолжится с текущего слова. Голоса, назначенные другим репликам, сохранятся.
-- Создайте пустой блокнот. Добавьте реплики, нажмите на номер одной из них и выберите **Выбрать все → Изменить выбранные → Пауза после**. Задайте паузу с точностью до миллисекунды.
-- Откройте скорость внизу экрана и выставьте **1,43×**. Размер шрифта и переход к реплике теперь в меню инструментов.
-- В плеере выберите **Звук**. Сравните исходную запись с пресетом «Подкаст».
-- Сохраните MP3 или вертикальный MP4. Для переноса проекта используйте ASUF.
+- Послушайте любой из 46 голосов без загрузки модели. Для русского языка доступны 13 голосов, включая «Апрель» в категории аниме. В фильтрах можно исключать языки и категории, сортировать по имени, размеру или наличию на устройстве.
+- Найдите нужную реплику по тексту или заголовку. В настройках включите чтение заголовков или отключите воспроизведение по нажатию.
+- Выберите несколько ячеек или блокнотов для удаления с подтверждением. Блокноты остаются в корзине 30 дней.
+- Нажмите на карандаш рядом с ползунком для ввода точного значения. Сброс настроек сохраняет проекты и установленные модели.
+- Проверяйте новые версии в настройках или дождитесь автоматической проверки при открытии приложения.
+
+**Обновление с 0.2**. Если выбранного ранее голоса нет на устройстве, откройте каталог и установите его. Профили LibriTTS-R используют одну загрузку. Для получения новых уведомлений сначала установите эту версию вручную.
 
 ### Какой файл скачать
 
@@ -22,7 +23,7 @@
 | AAB | Пакет для сборки вариантов приложения, напрямую не устанавливается |
 | SHA256SUMS.txt | Контрольные суммы трёх подписанных пакетов |
 
-Оба APK содержат модели и устанавливаются без дополнительной загрузки голосов. Сборка для испытаний имеет идентификатор `app.voxaglass`. Отладочная версия `app.voxaglass.debug` хранит отдельную библиотеку. Проекты можно перенести через ASUF.
+Оба APK включают две базовые модели и все примеры. Сборка для испытаний имеет идентификатор `app.voxaglass`. Отладочная версия `app.voxaglass.debug` хранит отдельную библиотеку. Проекты можно перенести через ASUF.
 
 <details>
 <summary>Проверка загрузки и подписи · Verify your download</summary>
@@ -45,8 +46,8 @@ Signing certificate SHA-256
 
 ## English
 
-Private Android 8+ test build. The GitHub catalog includes 3 Russian and 33 English speaker profiles. Five models are bundled for offline use. Switch speakers during playback, start with a blank notebook or adjust pauses across multiple cells. Tap any word to start reading, edit individual lines, fine-tune the sound and export WAV, MP3, AAC, H.264 video, subtitles or a portable ASUF notebook.
+Public Android 8+ beta. Audition 46 voices offline, install more models from GitHub and filter the library by language or category. Search cells by heading or text, enable spoken headings, toggle tap-to-play and delete selected items with confirmation. Numeric controls support direct input. Reset preferences without deleting notebooks or installed voices. Future updates are announced in the app.
 
 Choose the ARM64 APK for recent Android phones or the universal APK for ARMv7 and x86-64 devices. Verify downloads against `SHA256SUMS.txt`. The AAB is a distribution bundle.
 
-Word timing is approximate. Cold synthesis and rendering performance vary by device. The emulator did not meet the frame pacing goal. Secondary UI languages are incomplete. Review the model notices before redistribution. This build is intended for private testing.
+Word timing is approximate. Cold synthesis and rendering performance vary by device. The emulator did not meet the frame pacing goal. Secondary UI languages are incomplete. Review the model notices before redistribution. This beta is intended for testing.

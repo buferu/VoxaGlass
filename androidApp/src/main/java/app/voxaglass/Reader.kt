@@ -40,7 +40,7 @@ fun Float.rate() = String.format(Locale.US, "%.2f×", this)
 @Composable
 fun Studio.Words(c: Cell, i: Int, b: Book? = book, small: Boolean = false) {
     val tokens = remember(c.text) { c.words }
-    val hot = if (index == i && active?.id == b?.id) word else -1
+    val hot = if (!readingHeading && index == i && active?.id == b?.id) word else -1
     val token = tokens.getOrNull(hot)
     val color = colors
     var layout by remember(c.text) { mutableStateOf<TextLayoutResult?>(null) }
@@ -55,6 +55,14 @@ fun Studio.Words(c: Cell, i: Int, b: Book? = book, small: Boolean = false) {
     val sp = if (small) 18 else size
     val text = buildAnnotatedString {
         append(c.text)
+        val query = cellQuery.trim()
+        if (!small && query.isNotEmpty()) {
+            var offset = c.text.indexOf(query, ignoreCase = true)
+            while (offset >= 0) {
+                addStyle(SpanStyle(background = color.accent.copy(.27f)), offset, offset + query.length)
+                offset = c.text.indexOf(query, offset + query.length, true)
+            }
+        }
         if (token != null) addStyle(SpanStyle(color = color.speaking), token.start, token.end)
     }
     val feedback = LocalHapticFeedback.current
@@ -62,7 +70,7 @@ fun Studio.Words(c: Cell, i: Int, b: Book? = book, small: Boolean = false) {
         val l = layout ?: return
         val offset = l.getOffsetForPosition(at)
         val n = tokens.indexOfFirst { offset <= it.end }.let { if (it < 0) tokens.lastIndex else it }
-        if (n < 0 || c.muted) return
+        if (n < 0 || c.muted || (!long && !clickToPlay && stage == 4 && !small)) return
         if (haptic) feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         if (long && stage == 4 && !small) {
             selected = i
@@ -78,9 +86,9 @@ fun Studio.Words(c: Cell, i: Int, b: Book? = book, small: Boolean = false) {
     Text(text, Modifier.fillMaxWidth().bringIntoViewRequester(follow).drawBehind {
         if (box != null && bounds.width > 0) drawRoundRect(color.speaking.copy(.15f),
             Offset(bounds.left - 3.dp.toPx(), bounds.top), Size(bounds.width + 6.dp.toPx(), bounds.height), CornerRadius(10.dp.toPx()))
-    }.pointerInput(c, b, i, small) {
+    }.pointerInput(c, b, i, small, clickToPlay) {
         detectTapGestures(onLongPress = { select(it, true) }, onTap = { select(it, false) })
-    }.semantics { onClick(t("Play from here", "Читать отсюда")) { play(b, i); true } },
+    }.semantics { if (clickToPlay || small || stage != 4) onClick(t("Play from here", "Читать отсюда")) { play(b, i); true } },
         color = if (c.muted) colors.sub else colors.ink, fontFamily = faces[font],
         fontSize = sp.sp, lineHeight = (sp * line).sp, letterSpacing = (-.012f * sp).sp,
         maxLines = if (c.collapsed) 1 else if (small) 4 else Int.MAX_VALUE,
@@ -99,6 +107,16 @@ fun Studio.Prompter() {
         return
     }
     val state = rememberLazyListState()
+    if (finding) {
+        Column(Modifier.fillMaxSize()) { CellSearch(b) }
+        return
+    }
+    LaunchedEffect(jumpTo) {
+        if (jumpTo in b.cells.indices) {
+            state.scrollToItem(jumpTo)
+            jumpTo = -1
+        }
+    }
     LaunchedEffect(index, active?.id) {
         if (active?.id == b.id && word >= 0) {
             val item = state.layoutInfo.visibleItemsInfo.find { it.index == index }
@@ -129,8 +147,15 @@ fun Studio.Prompter() {
                 Pill(s(R.string.text), b.continuous) { save(b.copy(continuous = true)) }
                 Pill(s(R.string.cells), !b.continuous) { save(b.copy(continuous = false)) }
                 Spacer(Modifier.weight(1f))
+                Tool(Glyph.Search, t("Search cells", "Поиск по ячейкам")) { finding = true }
                 Tool(Glyph.Select, t("Select cells", "Выбрать ячейки")) { startSelection(b) }
                 Tool(Glyph.Expand, t("Focus", "Без панелей")) { zen = true }
+            }
+        }
+        if (cellQuery.isNotBlank() && selection.isEmpty() && !zen) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(cellQuery, 14, colors.accent, mod = Modifier.weight(1f).clickable { finding = true }, lines = 1)
+                Tool(Glyph.Close, t("Clear match", "Убрать подсветку")) { cellQuery = "" }
             }
         }
         if (b.cells.isEmpty()) {
@@ -166,7 +191,10 @@ fun Studio.Prompter() {
             verticalArrangement = Arrangement.spacedBy(if (zen || b.continuous) 22.dp else 14.dp)) {
             itemsIndexed(b.cells, key = { _, c -> c.id }) { i, c ->
                 if (selection.isNotEmpty()) SelectableCell(c, i)
-                else if (b.continuous || zen) Words(c, i, b)
+                else if (b.continuous || zen) Column {
+                    if (c.heading.isNotBlank()) MarkedLine(c.heading, true)
+                    Words(c, i, b)
+                }
                 else {
                     val live = active?.id == b.id && index == i && word >= 0
                     var drag by remember { mutableFloatStateOf(0f) }
@@ -177,6 +205,8 @@ fun Studio.Prompter() {
                                 if (drag < -65.dp.toPx()) { selected = i; sheet = Sheet.Edit }
                                 drag = 0f
                             }, onDragCancel = { drag = 0f }) { _, delta -> drag += delta }
+                        }.pointerInput(c, b, i, clickToPlay) {
+                            if (clickToPlay && !c.muted) detectTapGestures { play(b, i, single = true) }
                         }, picked = live) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 7.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -184,7 +214,7 @@ fun Studio.Prompter() {
                                     Modifier.clickable { startSelection(b, i) }.padding(vertical = 12.dp))
                                 Tool(Glyph.Play, t("Play cell", "Читать ячейку"), colors.accent) { play(b, i, single = true) }
                                 val role = c.voice.ifEmpty { voiceFor(c.text, b.voice.ifEmpty { voice }, auto) }
-                                val v = voicesList.find { it.key == role }
+                                val v = collection.find { it.key == role }
                                 Txt((v?.let(::label) ?: "") + if (c.speed != 1f) " · " + c.speed.rate() else "",
                                     13, colors.sub, mod = Modifier.weight(1f), lines = 1)
                                 if (b.cells.size > 1) {
@@ -208,6 +238,7 @@ fun Studio.Prompter() {
                                 }
                                 Tool(Glyph.Edit, t("Edit cell", "Изменить ячейку")) { selected = i; sheet = Sheet.Edit }
                             }
+                            if (c.heading.isNotBlank()) MarkedLine(c.heading, true)
                             if (c.note.isNotEmpty()) Text(c.note, color = colors.sub, fontStyle = FontStyle.Italic,
                                 style = TextStyle(textDirection = TextDirection.Content),
                                 fontFamily = manrope, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp))
@@ -262,8 +293,11 @@ fun BoxScope.Dock() {
         Glass(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).widthIn(max = 510.dp)
             .pointerInput(Unit) { detectVerticalDragGestures { _, y -> if (y < -8f && selection.isEmpty()) sheet = Sheet.Player } }, 36, 2) {
             if (selection.isNotEmpty()) {
-                Action(t("Edit selected", "Изменить выбранные") + " · " + selection.size, icon = Glyph.Edit) {
-                    sheet = Sheet.Batch
+                Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Tool(Glyph.Trash, t("Delete selected", "Удалить выбранные"), colors.danger) { requestCellDeletion(selection) }
+                    Action(t("Edit selected", "Изменить выбранные") + " · " + selection.size, mod = Modifier.weight(1f)) {
+                        sheet = Sheet.Batch
+                    }
                 }
             } else if (zen) Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 PlayButton(48)

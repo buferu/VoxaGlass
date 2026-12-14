@@ -61,7 +61,7 @@ class StudioTest {
                     scenario.onActivity { vm.configure() }
                     instrumentation.waitForIdleSync()
                     // Allow a cold activity to present the first frame before the picker capture.
-                    Thread.sleep(if (name == "language") 3200 else 1250)
+                    Thread.sleep(when (name) { "language", "player", "catalog" -> 3200L; else -> 1500L })
                     val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
                     output.resolve("$variant-$name.png").outputStream().use {
                         check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
@@ -76,7 +76,7 @@ class StudioTest {
                     sheet = Sheet.None
                     tab = 0
                     selection = emptySet()
-                    voice = if (ru) voices[0].key else voices[3].key
+                    voice = if (ru) voices[0].key else voices[1].key
                     books = scripts
                     currentId = sample.id
                 }

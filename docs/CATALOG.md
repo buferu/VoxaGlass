@@ -6,46 +6,87 @@ ASUF версии 1 представляет собой ZIP с двумя фай
 
 ## Встроенные голоса
 
-Сравните звучание одной фразы на каждом языке. Ссылки открывают файлы Opus в контейнере Ogg. Примеры получены локально с теми же моделями и индексами дикторов, что и в приложении.
+На чистой установке доступны две модели, Дмитрий и Клара. Короткие записи всех 46 дикторов входят в APK. Для пробного прослушивания нажмите ▶. Стрелка загрузки устанавливает пакет и показывает прогресс. Для LibriTTS-R одна загрузка открывает 32 профиля. Выбранные ранее модели сохраняют свои идентификаторы. При обновлении с версии 0.2 ранее использованная модель может уже быть в локальном хранилище.
 
-| Голос | Пример | Карточка |
+В каталоге нажмите «На устройстве», чтобы увидеть только установленные профили. Кнопка с ползунками открывает сортировку и фильтры. Нажмите один раз для включения, два для исключения, три для снятия условия. Внутри группы допускается несколько значений. Условия языка и категории применяются вместе. Те же фильтры доступны в выборе голоса плеера.
+
+### Русские голоса
+
+| Профиль | Категория | Модель | Пример |
 | --- | --- | --- |
-| Дмитрий | [Послушать](../catalog/previews/ru_RU-dmitri.ogg) | [Модель](../catalog/voices/ru_RU-dmitri.json) |
-| Денис | [Послушать](../catalog/previews/ru_RU-denis.ogg) | [Модель](../catalog/voices/ru_RU-denis.json) |
-| Руслан | [Послушать](../catalog/previews/ru_RU-ruslan.ogg) | [Модель](../catalog/voices/ru_RU-ruslan.json) |
-| Clara | [Listen](../catalog/previews/en_US-ljspeech.ogg) | [Model](../catalog/voices/en_US-ljspeech.json) |
-| Arthur | [Listen](../catalog/previews/en_US-libritts_r.ogg) | [Model](../catalog/voices/en_US-libritts_r.json) |
+| Дмитрий | studio | В приложении | [▶ Дмитрий](../catalog/previews/ru_RU-dmitri.ogg) |
+| Апрель | anime | [ru_RU-april](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-april.vpack) | [▶ Апрель](../catalog/samples/ru_RU-april.ogg) |
+| Денис | studio | [ru_RU-denis](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-denis.vpack) | [▶ Денис](../catalog/previews/ru_RU-denis.ogg) |
+| Руслан | studio | [ru_RU-ruslan](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-ruslan.vpack) | [▶ Руслан](../catalog/previews/ru_RU-ruslan.ogg) |
+| Диктор | retro | [ru_RU-dict](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-dict.vpack) | [▶ Диктор](../catalog/samples/ru_RU-dict.ogg) |
+| Фрэн | studio | [ru_RU-fr](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-fr.vpack) | [▶ Фрэн](../catalog/samples/ru_RU-fr.ogg) |
+| Игорь | studio | [ru_RU-igm](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-igm.vpack) | [▶ Игорь](../catalog/samples/ru_RU-igm.ogg) |
+| Катя | studio | [ru_RU-kat](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-kat.vpack) | [▶ Катя](../catalog/samples/ru_RU-kat.ogg) |
+| Мари | studio | [ru_RU-mari](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-mari.vpack) | [▶ Мари](../catalog/samples/ru_RU-mari.ogg) |
+| Нара | studio | [ru_RU-nara](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-nara.vpack) | [▶ Нара](../catalog/samples/ru_RU-nara.ogg) |
+| Сова | character | [ru_RU-sova](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-sova.vpack) | [▶ Сова](../catalog/samples/ru_RU-sova.ogg) |
+| Сушков | retro | [ru_RU-sushkov](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-sushkov.vpack) | [▶ Сушков](../catalog/samples/ru_RU-sushkov.ogg) |
+| Терра | studio | [ru_RU-terra](https://github.com/buferu/VoxaGlass/releases/download/bank-2/ru_RU-terra.vpack) | [▶ Терра](../catalog/samples/ru_RU-terra.ogg) |
 
-## Студийные голоса
+### English voices
 
-[Хана · Hana](../catalog/samples/hana.ogg) — оригинальная героиня в стиле аниме. Её английский профиль использует диктора 29, сдвиг на 2,4 полутона и темп 1,07×. Остальные примеры ниже тоже англоязычные. Каждый профиль использует отдельный индекс диктора. Примеры на сайте и воспроизведение на Android могут отличаться из-за обработки звука.
-
-<img src="../androidApp/src/main/res/drawable-nodpi/portraits.png" width="600" alt="Портреты 36 голосов в порядке каталога">
-
-| Голос | Голос | Голос |
+| Профиль | Категория | Модель | Пример |
 | --- | --- | --- |
-| [Медный лис · Copper](../catalog/samples/copper.ogg) | [Финн · Fin](../catalog/samples/fin.ogg) | [Ива · Willow](../catalog/samples/willow.ogg) |
-| [Ада · Ada](../catalog/samples/ada.ogg) | [Орион · Orion](../catalog/samples/orion.ogg) | [Фрейя · Freya](../catalog/samples/freya.ogg) |
-| [Луна · Luna](../catalog/samples/luna.ogg) | [Искра · Ember](../catalog/samples/ember.ogg) | [Эхо · Echo](../catalog/samples/echo.ogg) |
-| [Джейд · Jade](../catalog/samples/jade.ogg) | [Медуза · Jelly](../catalog/samples/jelly.ogg) | [Леон · Leon](../catalog/samples/leon.ogg) |
-| [Аэро · Aero](../catalog/samples/aero.ogg) | [Феликс · Felix](../catalog/samples/felix.ogg) | [Сильва · Silver](../catalog/samples/silver.ogg) |
-| [Мох · Moss](../catalog/samples/moss.ogg) | [Руби · Ruby](../catalog/samples/ruby.ogg) | [Болт · Bolt](../catalog/samples/bolt.ogg) |
-| [Неон · Neon](../catalog/samples/neon.ogg) | [Флора · Flora](../catalog/samples/flora.ogg) | [Пип · Pip](../catalog/samples/pip.ogg) |
-| [Морган · Morgan](../catalog/samples/morgan.ogg) | [Мерлин · Merlin](../catalog/samples/merlin.ogg) | [Ворон · Crow](../catalog/samples/crow.ogg) |
-| [Пич · Peach](../catalog/samples/peach.ogg) | [Сумрак · Dusk](../catalog/samples/dusk.ogg) | [Иней · Frost](../catalog/samples/frost.ogg) |
-| [Коралл · Coral](../catalog/samples/coral.ogg) | [Вереск · Briar](../catalog/samples/briar.ogg) | [Нова · Nova](../catalog/samples/nova.ogg) |
+| Clara | studio | В приложении | [▶ Clara](../catalog/previews/en_US-ljspeech.ogg) |
+| Arthur | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Arthur](../catalog/previews/en_US-libritts_r.ogg) |
+| Hana | anime | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Hana](../catalog/samples/hana.ogg) |
+| Copper | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Copper](../catalog/samples/copper.ogg) |
+| Fin | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Fin](../catalog/samples/fin.ogg) |
+| Willow | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Willow](../catalog/samples/willow.ogg) |
+| Ada | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Ada](../catalog/samples/ada.ogg) |
+| Orion | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Orion](../catalog/samples/orion.ogg) |
+| Freya | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Freya](../catalog/samples/freya.ogg) |
+| Luna | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Luna](../catalog/samples/luna.ogg) |
+| Ember | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Ember](../catalog/samples/ember.ogg) |
+| Echo | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Echo](../catalog/samples/echo.ogg) |
+| Jade | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Jade](../catalog/samples/jade.ogg) |
+| Jelly | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Jelly](../catalog/samples/jelly.ogg) |
+| Leon | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Leon](../catalog/samples/leon.ogg) |
+| Aero | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Aero](../catalog/samples/aero.ogg) |
+| Felix | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Felix](../catalog/samples/felix.ogg) |
+| Silver | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Silver](../catalog/samples/silver.ogg) |
+| Moss | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Moss](../catalog/samples/moss.ogg) |
+| Ruby | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Ruby](../catalog/samples/ruby.ogg) |
+| Bolt | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Bolt](../catalog/samples/bolt.ogg) |
+| Neon | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Neon](../catalog/samples/neon.ogg) |
+| Flora | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Flora](../catalog/samples/flora.ogg) |
+| Pip | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Pip](../catalog/samples/pip.ogg) |
+| Morgan | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Morgan](../catalog/samples/morgan.ogg) |
+| Merlin | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Merlin](../catalog/samples/merlin.ogg) |
+| Crow | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Crow](../catalog/samples/crow.ogg) |
+| Peach | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Peach](../catalog/samples/peach.ogg) |
+| Dusk | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Dusk](../catalog/samples/dusk.ogg) |
+| Frost | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Frost](../catalog/samples/frost.ogg) |
+| Coral | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Coral](../catalog/samples/coral.ogg) |
+| Briar | character | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Briar](../catalog/samples/briar.ogg) |
+| Nova | studio | [en_US-libritts_r](https://github.com/buferu/VoxaGlass/releases/download/bank-2/en_US-libritts_r.vpack) | [▶ Nova](../catalog/samples/nova.ogg) |
 
 ### Как обновляется каталог
 
 При открытии каталога или списка голосов приложение загружает [bank.json](https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/studio/bank.json) с GitHub. Оно использует ETag и проверяет обновления не чаще раза в 15 минут после успешной синхронизации. Нажмите строку с количеством голосов для ручной проверки. Сценарий остаётся на устройстве.
 
-В версии 1 профиля проверяются имя, идентификатор, модель, номер диктора, темп, высота и номер портрета в сетке 6 × 6. Успешный ответ заменяет файл кэша атомарно. Без сети доступны последний сохранённый каталог и встроенная копия. Пять моделей и лист портретов поставляются с приложением. Для изменения состава моделей или расширения сетки нужна новая сборка.
+В схеме версии 2 каждому пакету сопоставлены имя файла, размер и SHA-256. Приложение получает [пакеты .vpack](https://github.com/buferu/VoxaGlass/releases/tag/bank-2) с GitHub через HTTPS, сверяет хеш, распаковывает в промежуточную папку, проверяет идентификатор и переносит пакет в локальную библиотеку. В каждом профиле указаны модель, номер диктора, темп, высота, категория и путь к образцу. Если запись на сервере обновилась, приложение загрузит и проверит её при прослушивании. В интерфейсе используются монограммы, нарисованные на Canvas.
 
-[Банк голосов на GitHub](https://github.com/buferu/VoxaGlass/releases/tag/bank-1) содержит исходные архивы моделей Piper, индекс, портреты и примеры. Загружать архивы вручную для работы плеера не нужно. [Источники и условия использования](THIRD_PARTY.md).
+[Сведения об условиях использования](THIRD_PARTY.md). Голоса различаются по тембру и качеству исходных данных. Апрель и Hana — самостоятельные профили в категории аниме.
 
-У встроенных моделей отдельная [схема метаданных](../catalog-schema/bundled-voice.schema.json). Внешний индекс перечисляет только пакеты для загрузки. Голоса, уже находящиеся внутри APK, в список загрузок не входят. Кнопка воспроизведения в приложении синтезирует пробную реплику на устройстве.
+### Подготовка данных
 
-Для создания новых примеров после подготовки моделей нужны Python с `sherpa-onnx==1.12.40` и FFmpeg с libopus. Выполните `py scripts/previews.py`, затем `py scripts/studio.py`, чтобы синтезировать примеры и обновить хеши в метаданных. Из-за вариативности синтеза контрольные суммы могут измениться. Обычная сборка использует готовые записи.
+Для сборки APK достаточно `py scripts/prepare.py`. Для выпуска пакетов дополнительно нужны Python 3.11+, sherpa-onnx 1.12.40, onnx, numpy и FFmpeg с libopus. Команды для полной пересборки в чистом каталоге проекта приведены ниже.
+
+```powershell
+py scripts/prepare.py --all
+py scripts/previews.py
+py scripts/studio.py
+py scripts/voice_packs.py
+py scripts/check.py
+```
+
+Контрольные суммы при повторном синтезе могут меняться. Архивы моделей находятся в `out/bank-2`. Приложение поставляется с индексом и демо из Git.
 
 ## Каталог
 
@@ -53,6 +94,6 @@ ASUF версии 1 представляет собой ZIP с двумя фай
 
 Схема [index.schema.json](../catalog-schema/index.schema.json) требует идентификаторы, русские и английские названия, URL пакета и SHA-256. Обновление метаданных использует ETag. Повторная загрузка запрашивает недостающую часть пакета через HTTP Range. Перед импортом проверяется SHA-256. Этот хеш подтверждает совпадение с индексом. Подключайте только доверенные источники.
 
-Для локального пакета VITS нужны `model.onnx`, `tokens.txt` и `voice.json` в корне ZIP с расширением `.vpack`. Метаданные должны содержать поля `id`, `engine`, `license`, `name_ru` и `name_en`. Поддерживаются одноголосые варианты Sherpa VITS с eSpeak. Предварительный просмотр стороннего голоса до установки пока недоступен.
+Для локального пакета VITS нужны `model.onnx`, `tokens.txt` и `voice.json` в корне ZIP с расширением `.vpack`. Метаданные должны содержать поля `id`, `engine`, `license`, `name_ru` и `name_en`. Поддерживаются одноголосые варианты Sherpa VITS с eSpeak. Для стороннего GitHub-каталога укажите адрес примера в `previewUrl`. Если модель импортирована без каталога, пробная реплика синтезируется локально.
 
 Чтобы обновить сценарии, измените `templates` в [Screens.kt](../androidApp/src/main/java/app/voxaglass/Screens.kt), затем запустите `python scripts/catalog.py` и `python scripts/check.py`. При изменении структуры сценариев обновите генератор. Сверка хешей использует байты ZIP-файлов. Для дополнительной проверки схем выполните `python scripts/validate_catalog.py` с установленным `jsonschema==4.25.1`.

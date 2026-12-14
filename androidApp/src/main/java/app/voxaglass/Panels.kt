@@ -116,7 +116,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                     Action(s(R.string.create)) {
                                         if (body.isBlank()) newBlank(name)
                                         else {
-                                            val cast = voices.filter { it.key.startsWith(if (ru) "ru" else "en") }.map { it.key }
+                                            val cast = voicesList.filter { it.key.startsWith(if (ru) "ru" else "en") }.map { it.key }
                                             val cells = if (dialogueMode) dialogue(body, cast) else paragraphs(body)
                                             save(Book(name.trim().ifEmpty { cells.first().text.take(48) }, cells), true)
                                             draft = ""
@@ -139,7 +139,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                         save(b.copy(archived = !b.archived)); stop(); tab = 0; close()
                                     }
                                     RowAction(t("Move to trash for 30 days", "В корзину на 30 дней"), icon = Glyph.Trash, danger = true) {
-                                        save(b.copy(deleted = System.currentTimeMillis())); tab = 0; close()
+                                        bookSelection = setOf(b.id); tab = 0; close(); requestTrash()
                                     }
                                 }
                                 Sheet.Batch -> if (b != null) BatchEditor(b)
@@ -182,7 +182,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                     var rate by rememberSaveable { mutableStateOf(String.format(Locale.US, "%.2f", speed)) }
                                     var seconds by rememberSaveable { mutableStateOf("") }
                                     LiquidSlider(rate.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(.1f, 5f) ?: speed,
-                                        { rate = String.format(Locale.US, "%.2f", it) }, valueRange = .1f..5f)
+                                        { rate = String.format(Locale.US, "%.2f", it) }, valueRange = .1f..5f, exact = false)
                                     Field(rate, "0.10 – 5.00", numeric = true) { rate = it.replace(',', '.') }
                                     Strip { listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach {
                                         Pill(it.rate(), rate.toFloatOrNull() == it) { rate = it.toString() }
@@ -202,12 +202,21 @@ fun Studio.Panel(pip: () -> Unit) {
                                 }
                                 Sheet.Player -> if (b != null) FullPlayer(b)
                                 Sheet.Sound -> SoundEditor()
-                                Sheet.Sleep -> Strip {
+                                Sheet.Sleep -> Column {
+                                    var minutes by rememberSaveable { mutableStateOf(sleep.toString()) }
+                                    Field(minutes, t("Minutes", "Минуты"), numeric = true) { minutes = it }
+                                    Action(t("Apply", "Применить")) {
+                                        val n = minutes.toIntOrNull()
+                                        if (n != null && n >= 0) { timer(n); sheet = Sheet.Player }
+                                        else message = t("Enter whole minutes", "Введите целое число минут")
+                                    }
+                                    Strip {
                                     listOf(0, 5, 15, 30, 60).forEach { min ->
                                         Pill(if (min == 0) t("Off", "Выкл.") else "$min " + t("min", "мин"), min == sleep) {
                                             timer(min); sheet = Sheet.Player
                                         }
                                     }
+                                }
                                 }
                                 Sheet.Export -> if (b != null) {
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -234,8 +243,15 @@ fun Studio.Panel(pip: () -> Unit) {
                                             }
                                         }
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Pill(video.fps.toString() + t(" fps", " кадр/с")) { video = video.copy(fps = if (video.fps == 60) 30 else 60) }
-                                            Pill(if (video.hd) "1080p" else "540p") { video = video.copy(hd = !video.hd) }
+                                            var exactVideo by remember { mutableIntStateOf(0) }
+                                            Pill(video.fps.toString() + t(" fps", " кадр/с")) { exactVideo = 1 }
+                                            Pill(video.base.toString() + "p") { exactVideo = 2 }
+                                            if (exactVideo == 1) NumberEntry(video.fps.toFloat(), 1f..60f, true, { exactVideo = 0 }) {
+                                                video = video.copy(fps = it.toInt())
+                                            }
+                                            if (exactVideo == 2) NumberEntry(video.base.toFloat(), 144f..1080f, true, { exactVideo = 0 }, even = true) {
+                                                video = video.copy(base = it.toInt())
+                                            }
                                             Pill(t("Chroma key", "Хромакей"), video.chroma) { video = video.copy(chroma = !video.chroma) }
                                         }
                                     }
@@ -272,7 +288,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                         sources.forEach { src ->
                                             RowAction(src.substringAfter("githubusercontent.com/"), t("Refresh", "Обновить")) { source(src) }
                                             RowAction(t("Remove source", "Удалить источник"), danger = true) {
-                                                sources = sources - src; catalog = catalog.filterNot { it.source == src }; persist()
+                                                removeSource(src)
                                             }
                                         }
                                     }
@@ -307,6 +323,7 @@ fun Studio.Panel(pip: () -> Unit) {
 @Composable
 private fun Studio.CellEditor(b: Book, c: Cell?) {
     var text by rememberSaveable { mutableStateOf(c?.text.orEmpty()) }
+    var heading by rememberSaveable { mutableStateOf(c?.heading.orEmpty()) }
     var note by rememberSaveable { mutableStateOf(c?.note.orEmpty()) }
     var v by rememberSaveable { mutableStateOf(c?.voice.orEmpty()) }
     var pace by rememberSaveable { mutableFloatStateOf(c?.speed ?: 1f) }
@@ -316,11 +333,12 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
     var gain by rememberSaveable { mutableFloatStateOf(c?.gain ?: 0f) }
     var mute by rememberSaveable { mutableStateOf(c?.muted == true) }
     var collapsed by rememberSaveable { mutableStateOf(c?.collapsed == true) }
+    Field(heading, t("Heading", "Заголовок")) { heading = it.take(240) }
     Field(text, s(R.string.text), multi = true) { text = it }
     Field(note, t("Silent direction", "Заметка для себя")) { note = it }
     Action(s(R.string.save)) {
         if (text.isNotBlank()) {
-            val next = (c ?: Cell(text)).copy(text = text, note = note, voice = v, speed = pace, pause = pause,
+            val next = (c ?: Cell(text)).copy(text = text, heading = heading.trim(), note = note, voice = v, speed = pace, pause = pause,
                 before = before, pitch = pitch, gain = gain, muted = mute, collapsed = collapsed)
             edit(b.cells.toMutableList().apply { if (c == null) add(selected, next) else set(selected, next) })
         } else message = t("Add some text", "Введите текст")
@@ -337,10 +355,10 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
     LiquidSlider(pace, { pace = it }, valueRange = .1f..5f)
     Milliseconds(t("Pause before", "Пауза до"), before) { before = it }
     Milliseconds(t("Pause after", "Пауза после"), pause) { pause = it }
-    Txt(t("Pitch", "Высота тона") + "   " + pitch.roundToInt())
-    LiquidSlider(pitch, { pitch = it.roundToInt().toFloat() }, valueRange = -12f..12f)
-    Txt(t("Gain", "Усиление") + "   " + gain.roundToInt() + t(" dB", " дБ"))
-    LiquidSlider(gain, { gain = it.roundToInt().toFloat() }, valueRange = -24f..12f)
+    Txt(t("Pitch", "Высота тона") + "   " + pitch)
+    LiquidSlider(pitch, { pitch = it }, valueRange = -12f..12f)
+    Txt(t("Gain", "Усиление") + "   " + gain + t(" dB", " дБ"))
+    LiquidSlider(gain, { gain = it }, valueRange = -24f..12f)
     if (c != null) {
         RowAction(t("Select multiple", "Выбрать несколько"), icon = Glyph.Select) {
             startSelection(b, selected); sheet = Sheet.None
@@ -352,7 +370,7 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
             edit(b.cells.toMutableList().apply { set(selected, c.copy(text = c.text + " " + removeAt(selected + 1).text)) })
         }
         RowAction(t("Delete cell", "Удалить ячейку"), icon = Glyph.Trash, danger = true) {
-            edit(b.cells.toMutableList().apply { removeAt(selected) })
+            requestCellDeletion(setOf(c.id))
         }
     }
 }
@@ -379,10 +397,10 @@ fun Studio.FullPlayer(b: Book) {
             key(v?.key) { Portrait(v, 114, Modifier.arrive(8).scale(scale).clickable { openVoices(true) }) }
         }
         Txt(v?.let(::label).orEmpty(), 15, colors.accent, true, Modifier.clickable { openVoices(true) }.padding(horizontal = 16.dp, vertical = 13.dp))
-        Words(current, index, b, true)
+        if (readingHeading) Txt(current.heading, 18, colors.speaking, true) else Words(current, index, b, true)
         val max = duration.takeIf { active?.id == b.id && it > 0 } ?: b.duration
         LiquidSlider(time.toFloat().coerceAtMost(max.toFloat()), { if (active?.id == b.id) seek(it.toInt()) },
-            enabled = active?.id == b.id, valueRange = 0f..max.coerceAtLeast(1).toFloat())
+            enabled = active?.id == b.id, whole = true, valueRange = 0f..max.coerceAtLeast(1).toFloat())
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             Txt(time.timer(), 13, colors.sub)
             Txt(max.timer(), 13, colors.sub)
@@ -422,14 +440,14 @@ private fun Studio.SoundEditor() {
         Pill(t("Noise gate", "Шумоподавление"), config.gate) { config = config.copy(gate = !config.gate) }
     }
     Txt(t("Room", "Реверберация") + "   " + config.room + "%", 14)
-    LiquidSlider(config.room.toFloat(), { config = config.copy(room = it.roundToInt()) }, valueRange = 0f..40f)
+    LiquidSlider(config.room.toFloat(), { config = config.copy(room = it.roundToInt()) }, valueRange = 0f..40f, whole = true)
     Txt(t("Equalizer", "Эквалайзер"), 18, bold = true)
     frequencies.forEachIndexed { i, hz ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Txt(hz.toString() + t(" Hz", " Гц"), 13, colors.sub, mod = Modifier.width(72.dp))
             LiquidSlider(config.bands[i].toFloat(), { value ->
                 config = config.copy(bands = config.bands.toMutableList().apply { set(i, value.roundToInt()) })
-            }, Modifier.weight(1f), valueRange = -9f..9f)
+            }, Modifier.weight(1f), valueRange = -9f..9f, whole = true)
             Txt(config.bands[i].toString() + t(" dB", " дБ"), 13, colors.accent, mod = Modifier.width(54.dp), center = true)
         }
     }

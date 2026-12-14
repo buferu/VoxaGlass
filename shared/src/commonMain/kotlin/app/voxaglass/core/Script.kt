@@ -21,6 +21,7 @@ data class Cell(
     val collapsed: Boolean = false,
     val gain: Float = 0f,
     val pitch: Float = 0f,
+    val heading: String = "",
 ) {
     val words get() = tokenize(text)
     fun estimate(speedFactor: Float) = if (muted) 0 else
@@ -54,7 +55,7 @@ data class Book(
         if (first.isEmpty() || second.isEmpty()) return this
         return copy(cells = cells.toMutableList().apply {
             set(index, c.copy(text = first, pause = 0))
-            add(index + 1, c.copy(id = newId(), text = second, note = "", before = 0))
+            add(index + 1, c.copy(id = newId(), text = second, note = "", heading = "", before = 0))
         })
     }
 
@@ -63,7 +64,7 @@ data class Book(
         require(speed in .1f..5f && cells.distinctBy { it.id }.size == cells.size)
         require(cells.all {
             it.speed in .1f..5f && it.gain in -24f..12f && it.pitch in -12f..12f &&
-                it.pause in 0..60000 && it.before in 0..60000 && it.text.length <= 200000
+                it.pause in 0..60000 && it.before in 0..60000 && it.text.length <= 200000 && it.heading.length <= 240
         })
         return this
     }

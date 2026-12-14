@@ -35,24 +35,27 @@ class PlaybackService : MediaSessionService() {
 }
 
 data class Voice(val key: String, val en: String, val ru: String, val art: Int, val speaker: Int = 0,
-    val model: String = key, val portrait: Int = -1, val pitch: Float = 0f, val tempo: Float = 1f)
+    val model: String = key, val pitch: Float = 0f, val tempo: Float = 1f,
+    val category: String = "studio", val sample: String = "", val checksum: String = "",
+    val pack: VoicePack? = null, val langCode: String = key.take(2).lowercase())
 val voices = listOf(
     Voice("ru_RU-dmitri", "Dmitri", "Дмитрий", R.drawable.prism),
-    Voice("ru_RU-denis", "Denis", "Денис", R.drawable.mint),
-    Voice("ru_RU-ruslan", "Ruslan", "Руслан", R.drawable.cinema),
     Voice("en_US-ljspeech", "Clara", "Клара", R.drawable.pearl),
-    Voice("en_US-libritts_r", "Arthur", "Артур", R.drawable.globe, 1),
 )
 const val RATE = 22050
-data class Segment(val cell: Int, val from: Int, val count: Int, val text: String, val pre: Int, val post: Int)
+data class Segment(val cell: Int, val from: Int, val count: Int, val text: String, val pre: Int, val post: Int, val heading: Boolean = false)
 data class Clip(val file: File, val cues: List<Cue>, val duration: Int, val segment: Segment, val spectrum: List<List<Float>>)
 
-fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false): List<Segment> = buildList {
+fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false, headings: Boolean = false): List<Segment> = buildList {
     for (i in start..if (single) start else cells.lastIndex) {
         val c = cells[i]
         val words = c.words
         if (c.muted || words.isEmpty()) continue
         var j = if (i == start) word.coerceIn(words.indices) else 0
+        val intro = headings && j == 0 && tokenize(c.heading).isNotEmpty()
+        if (intro) {
+            add(Segment(i, 0, tokenize(c.heading).size, c.heading, c.before, 180, heading = true))
+        }
         while (j < words.size) {
             var end = j + 1
             while (end < words.size && end - j < 20) {
@@ -61,7 +64,7 @@ fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false): List<
                 end++
             }
             val text = c.text.substring(words[j].start, words.getOrNull(end)?.start ?: c.text.length).trim()
-            add(Segment(i, j, end - j, text, if (j == 0) c.before else 0, if (end == words.size) c.pause else 0))
+            add(Segment(i, j, end - j, text, if (j == 0 && !intro) c.before else 0, if (end == words.size) c.pause else 0))
             j = end
         }
     }
@@ -70,6 +73,7 @@ fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false): List<
 fun ByteArray.sha256() = MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
 
 class Speech(private val context: Context) {
+    @Volatile var headings = false
     @Volatile var sound = Sound()
     private val lock = Mutex()
     @Volatile var profiles: List<Voice> = voices
@@ -103,7 +107,7 @@ class Speech(private val context: Context) {
         engine?.release()
         engine = null
         val root = if (voices.any { it.key == key }) copyVoice(key)
-        else File(context.filesDir, "packs").resolve(key.also { require(it.matches(Regex("[a-zA-Z0-9_-]+"))) })
+        else requireNotNull(localModel(context, key)) { "Missing voice: $key" }
         val data = File(context.noBackupFilesDir, "speech-1/espeak-ng-data")
         if (!File(data, ".ready").isFile) {
             copyVoice("espeak-ng-data")

@@ -29,30 +29,17 @@ fun Modifier.arrive(distance: Int = 10): Modifier {
 fun Studio.VoicePicker() {
     var filter by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(loaded) { syncProfiles() }
-    val current = currentVoice()?.key
-    val options = voicesList.filter { (it.en + " " + it.ru + " " + it.key).contains(filter.trim(), true) }
+    val options = filteredVoices(filter, installedOnly = true)
     Field(filter, t("Find a voice", "Найти голос"), search = true) { filter = it }
     RowAction(t("Detect RU / EN", "Язык по фразе"), if (auto) t("On", "Вкл.") else t("Off", "Выкл.")) {
         chooseVoice(if (auto) currentVoice() else null, returnToPlayer)
         dismissPanel()
     }
+    VoiceTools(options.size, installedOnly = true)
     if (options.isEmpty()) Txt(t("No matches", "Ничего не найдено"), color = colors.sub)
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(options, key = { it.key }) { v ->
-            val selectedVoice = current == v.key
-            Glass(Modifier.fillMaxWidth().animateItem().semantics { selected = selectedVoice },
-                picked = selectedVoice, action = {
-                    chooseVoice(v, returnToPlayer)
-                    dismissPanel()
-                }) {
-                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Portrait(v, 48)
-                    Txt(label(v), 17, bold = true, mod = Modifier.weight(1f))
-                    Txt(v.key.take(2).uppercase(), 13, colors.sub)
-                    if (selectedVoice) IconArt(Glyph.Tick, colors.accent)
-                }
-            }
+            VoiceRow(v, Modifier.animateItem(), picker = true)
         }
     }
 }
@@ -62,12 +49,18 @@ fun Studio.ReadingControls(b: Book) {
     var position by remember(index) { mutableFloatStateOf(index.toFloat()) }
     if (b.cells.size > 1) {
         Txt(t("Go to cell", "Перейти к ячейке") + "   " + (position.roundToInt() + 1) + " / " + b.cells.size)
-        LiquidSlider(position, { position = it }, valueRange = 0f..b.cells.lastIndex.toFloat(),
+        LiquidSlider(position, { position = it }, whole = true, offset = 1, valueRange = 0f..b.cells.lastIndex.toFloat(),
             onValueChangeFinished = { play(b, position.roundToInt()); sheet = Sheet.None })
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Txt(t("Text size", "Размер текста") + "   " + size, mod = Modifier.weight(1f))
+        var exactSize by remember { mutableStateOf(false) }
+        Tool(Glyph.Edit, t("Text size", "Размер текста")) { exactSize = true }
+        if (exactSize) NumberEntry(size.toFloat(), 16f..48f, true, { exactSize = false }) {
+            size = it.toInt()
+            persist()
+        }
         for (delta in listOf(-2, 2)) {
             Pill(if (delta > 0) "A+" else "A−") { size = (size + delta).coerceIn(16, 48); persist() }
         }
@@ -91,6 +84,7 @@ fun Studio.SelectableCell(c: Cell, i: Int) {
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             IconArt(if (checked) Glyph.Tick else Glyph.Add, if (checked) colors.accent else colors.sub)
             Column(Modifier.weight(1f)) {
+                if (c.heading.isNotBlank()) Txt(c.heading, 14, colors.accent, true)
                 Txt(c.text, 18, lines = 3)
                 Spacer(Modifier.height(6.dp))
                 Txt("#" + (i + 1) + "   ·   " + c.speed.rate() + "   ·   " + c.before + " / " + c.pause + t(" ms", " мс"), 13, colors.sub)
@@ -120,7 +114,7 @@ fun Studio.Milliseconds(label: String, value: Int, onValue: (Int) -> Unit) {
     }
     // The first half covers short speech pauses, the second reaches one minute.
     val slider = if (value <= 2000) value / 4000f else .5f + (value - 2000) / 116000f
-    LiquidSlider(slider, {
+    LiquidSlider(slider, exact = false, onValueChange = {
         val ms = if (it <= .5f) it * 4000 else 2000 + (it - .5f) * 116000
         set((ms / 10).roundToInt() * 10)
     })
@@ -142,6 +136,7 @@ fun Studio.BatchEditor(b: Book) {
     var body by rememberSaveable { mutableStateOf("") }
     var searchText by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf(base.note) }
+    var heading by rememberSaveable { mutableStateOf(base.heading) }
 
     fun enabled(bit: Int) = (fields and (1 shl bit)) != 0
     @Composable fun Property(bit: Int, title: String, options: @Composable () -> Unit) {
@@ -154,6 +149,7 @@ fun Studio.BatchEditor(b: Book) {
         Action(t("Apply", "Применить") + " · " + selection.size) {
             if (fields == 0) { message = t("Pick a field", "Выберите параметр"); return@Action }
             val patch = CellChanges(
+                heading = heading.takeIf { enabled(10) },
                 before = before.takeIf { enabled(0) }, after = after.takeIf { enabled(1) },
                 voice = actor.takeIf { enabled(2) }, speed = rate.takeIf { enabled(3) },
                 pitch = pitch.takeIf { enabled(4) }, gain = gain.takeIf { enabled(5) },
@@ -175,16 +171,19 @@ fun Studio.BatchEditor(b: Book) {
         }
     }
     Property(3, t("Speed", "Скорость") + "   " + rate.rate()) {
-        LiquidSlider(rate, { rate = (it * 100).roundToInt() / 100f }, valueRange = .1f..5f)
+        LiquidSlider(rate, { rate = it }, valueRange = .1f..5f)
     }
     Property(4, t("Pitch", "Высота тона") + "   " + pitch) {
-        LiquidSlider(pitch, { pitch = (it * 10).roundToInt() / 10f }, valueRange = -12f..12f)
+        LiquidSlider(pitch, { pitch = it }, valueRange = -12f..12f)
     }
     Property(5, t("Gain", "Усиление") + "   " + gain) {
-        LiquidSlider(gain, { gain = (it * 10).roundToInt() / 10f }, valueRange = -24f..12f)
+        LiquidSlider(gain, { gain = it }, valueRange = -24f..12f)
     }
     Property(6, t("Mute", "Без звука")) { ToggleValue(mute) { mute = it } }
     Property(7, t("Collapse", "Свернуть")) { ToggleValue(collapse) { collapse = it } }
+    Property(10, t("Heading", "Заголовок")) {
+        Field(heading, t("Heading", "Заголовок")) { heading = it.take(240) }
+    }
     Property(8, t("Direction", "Заметка")) { Field(note, t("Silent note", "Заметка для себя")) { note = it } }
     Property(9, t("Text", "Текст")) {
         Field(searchText, t("Find a phrase", "Найти фразу")) { searchText = it }

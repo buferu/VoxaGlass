@@ -3,6 +3,7 @@ package app.voxaglass.core
 /** A null property leaves each cell's existing value unchanged. */
 data class CellChanges(
     val text: String? = null,
+    val heading: String? = null,
     val find: String = "",
     val replacement: String = "",
     val note: String? = null,
@@ -24,7 +25,7 @@ fun Book.updateCells(ids: Set<String>, change: CellChanges): Book {
         val body = change.text ?: if (change.find.isEmpty()) cell.text
             else cell.text.replace(change.find, change.replacement)
         require(body.isNotBlank())
-        cell.copy(text = body, note = change.note ?: cell.note, voice = change.voice ?: cell.voice,
+        cell.copy(text = body, heading = change.heading ?: cell.heading, note = change.note ?: cell.note, voice = change.voice ?: cell.voice,
             speed = change.speed ?: cell.speed, pause = change.after ?: cell.pause,
             before = change.before ?: cell.before, pitch = change.pitch ?: cell.pitch,
             gain = change.gain ?: cell.gain, muted = change.muted ?: cell.muted,
