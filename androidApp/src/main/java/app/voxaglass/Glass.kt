@@ -123,8 +123,8 @@ fun Glass(
     val hovered by source.collectIsHoveredAsState()
     val scale by animateFloatAsState(if (pressed) .96f else if (hovered) 1.012f else 1f, spring(.7f, 900f), label = "press")
     val shape = RoundedCornerShape(radius.dp)
-    val optics = Build.VERSION.SDK_INT >= 33 && vm.profile != 2 && !vm.contrast
-    val lens = if (Build.VERSION.SDK_INT >= 33 && optics && bg != null) remember(vm) { Lens(vm.lensSource) } else null
+    val optics = Build.VERSION.SDK_INT >= 33 && vm.useBackdrop
+    val lens = if (Build.VERSION.SDK_INT >= 33 && vm.useBackdrop && bg != null) remember(vm) { Lens(vm.lensSource) } else null
     var pos by remember { mutableStateOf(Offset.Zero) }
     val edge = if (picked) Brush.linearGradient(listOf(c.accent, c.accent.copy(alpha = .65f)))
     else Brush.linearGradient(listOf(c.ink.copy(alpha = .28f), c.ink.copy(alpha = .045f), c.ink.copy(alpha = .14f)))
@@ -147,6 +147,7 @@ fun Glass(
         val tone = when {
             vm.contrast -> if (c.light) Color.White else Color(0xff101b2c)
             picked -> c.accent.copy(alpha = if (c.light) .16f else .2f)
+            z > 1 && !vm.useBackdrop -> if (c.light) Color(0xfffcfdff) else Color(0xff111e30)
             z > 1 -> if (c.light) Color.White.copy(.66f) else Color(0xff101c30).copy(.68f)
             c.light -> Color.White.copy(.32f)
             else -> Color(0xffbadaff).copy(if (optics) .018f else .075f)

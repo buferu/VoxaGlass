@@ -28,6 +28,16 @@ class StudioRulesTest {
         assertTrue(f.cycle("anime").accepts(ru.copy(category = "anime"), true, ""))
     }
 
+    @Test fun stableChecksPreferArmAndRequirePublishedApks() {
+        val file = "VoxaGlass-v0.3.1-arm64-v8a.apk"
+        val json = """[{"tag_name":"v0.3.1","draft":false,"prerelease":false,
+            "assets":[{"state":"uploaded","size":1000,"name":"$file",
+            "browser_download_url":"https://github.com/buferu/VoxaGlass/releases/download/v0.3.1/$file"}]}]"""
+        assertEquals("v0.3.1", latestUpdate(json, "0.3.0", true)?.tag)
+        assertNull(latestUpdate(json, "0.3.1", true))
+        assertNull(latestUpdate(json, "0.3.0", false))
+    }
+
     @Test fun updateCheckIgnoresDraftsBanksDowngradesAndForeignLinks() {
         val file = "VoxaGlass-v0.3.0-beta.2-universal.apk"
         val json = """[{"tag_name":"bank-2"},{"tag_name":"v0.3.0-beta.2","draft":false,"prerelease":true,

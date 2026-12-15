@@ -1,6 +1,6 @@
-# VoxaGlass 0.3.0-beta.1
+# VoxaGlass 0.3.0
 
-Публичная бета для Android 8+. В комплект входят Дмитрий и Клара. Остальные голоса устанавливаются из [банка голосов](https://github.com/buferu/VoxaGlass/releases/tag/bank-2). Синтез, хранение блокнотов и экспорт выполняются на устройстве.
+Обновление для Android 8+. В комплект входят Дмитрий и Клара. Остальные голоса устанавливаются из [банка голосов](https://github.com/buferu/VoxaGlass/tree/voice-assets/bank-2). Синтез, хранение блокнотов и экспорт выполняются на устройстве.
 
 [Сравнить голоса](https://github.com/buferu/VoxaGlass/blob/main/docs/CATALOG.md#встроенные-голоса) · [Снимки экранов и измерения](https://github.com/buferu/VoxaGlass/blob/main/docs/QA.md) · [Сообщить об ошибке](https://github.com/buferu/VoxaGlass/issues/new?template=android.yml)
 
@@ -10,6 +10,7 @@
 - Найдите нужную реплику по тексту или заголовку. В настройках включите чтение заголовков или отключите воспроизведение по нажатию.
 - Выберите несколько ячеек или блокнотов для удаления с подтверждением. Блокноты остаются в корзине 30 дней.
 - Нажмите на карандаш рядом с ползунком для ввода точного значения. Сброс настроек сохраняет проекты и установленные модели.
+- В режиме «Баланс» на устройствах с небольшим объёмом оперативной памяти панели используют облегчённую отрисовку.
 - Проверяйте новые версии в настройках или дождитесь автоматической проверки при открытии приложения.
 
 **Обновление с 0.2**. Если выбранного ранее голоса нет на устройстве, откройте каталог и установите его. Профили LibriTTS-R используют одну загрузку. Для получения новых уведомлений сначала установите эту версию вручную.
@@ -40,14 +41,14 @@ Signing certificate SHA-256
 
 ### Ограничения
 
-Подсветка использует оценочные границы слов. При первом запуске голосу нужно время на подготовку. Проверка на эмуляторе не подтвердила целевую плавность. Основные сценарии доступны на русском и английском языках. Остальные языки покрывают первый экран и основную навигацию. В карточке «Руслана» указано ограничение коммерческого использования данных. [Источники](https://github.com/buferu/VoxaGlass/blob/main/docs/THIRD_PARTY.md) · [Объём версии](https://github.com/buferu/VoxaGlass/blob/main/docs/SCOPE.md) · [Проверки](https://github.com/buferu/VoxaGlass/blob/main/docs/QA.md)
+Подсветка использует оценочные границы слов. При первом запуске голосу нужно время на подготовку. Среди дополнительных русских голосов есть экспериментальные модели. Тембр и точность ударений различаются. Проверка на эмуляторе не подтвердила целевую плавность. Основные сценарии доступны на русском и английском языках. Остальные языки покрывают первый экран и основную навигацию. В карточке «Руслана» указано ограничение коммерческого использования данных. [Источники](https://github.com/buferu/VoxaGlass/blob/main/docs/THIRD_PARTY.md) · [Объём версии](https://github.com/buferu/VoxaGlass/blob/main/docs/SCOPE.md) · [Проверки](https://github.com/buferu/VoxaGlass/blob/main/docs/QA.md)
 
 ---
 
 ## English
 
-Public Android 8+ beta. Audition 46 voices offline, install more models from GitHub and filter the library by language or category. Search cells by heading or text, enable spoken headings, toggle tap-to-play and delete selected items with confirmation. Numeric controls support direct input. Reset preferences without deleting notebooks or installed voices. Future updates are announced in the app.
+Android 8+ release. Audition 46 voices offline, install more models from GitHub and filter the library by language or category. Search cells by heading or text, enable spoken headings, toggle tap-to-play and delete selected items with confirmation. Numeric controls support direct input. Reset preferences without deleting notebooks or installed voices. Future updates are announced in the app.
 
 Choose the ARM64 APK for recent Android phones or the universal APK for ARMv7 and x86-64 devices. Verify downloads against `SHA256SUMS.txt`. The AAB is a distribution bundle.
 
-Word timing is approximate. Cold synthesis and rendering performance vary by device. The emulator did not meet the frame pacing goal. Secondary UI languages are incomplete. Review the model notices before redistribution. This beta is intended for testing.
+Word timing is approximate. Cold synthesis and rendering performance vary by device. The emulator did not meet the frame pacing goal. Secondary UI languages are incomplete. Review the model notices before redistribution. Extra voice packages are served from the voice-assets branch.

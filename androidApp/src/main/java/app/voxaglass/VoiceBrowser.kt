@@ -113,7 +113,7 @@ fun Studio.VoiceTools(count: Int, installedOnly: Boolean = false) {
             }
         }
         Spacer(Modifier.weight(1f))
-        Txt(count.toString(), 15, colors.sub)
+        Txt(count.toString() + " / " + (if (installedOnly) voicesList.size else collection.size), 14, colors.sub)
         Tool(Glyph.Tune, t("Filter and sort", "Фильтры и сортировка"),
             if (filters == VoiceFilters()) colors.ink else colors.accent) { filterOpen = true }
     }
@@ -175,12 +175,14 @@ fun Studio.VoiceRow(v: Voice, modifier: Modifier = Modifier, picker: Boolean = f
                 Txt(label(v), 17, bold = true)
                 Txt(v.langCode.uppercase() + " · " + when {
                     listening && audition.buffering -> t("Loading…", "Загрузка…")
+                    fetching && percent == 100 -> t("Installing…", "Установка…")
                     fetching -> "$percent%"
                     else -> suffix
                 }, 13, colors.sub)
             }
             Tool(if (listening) Glyph.Pause else Glyph.Play, t("Preview ", "Прослушать ") + label(v), colors.accent) { listen(v) }
-            if (!ready) Tool(if (fetching) Glyph.Close else Glyph.Download,
+            if (fetching && percent == 100) IconArt(Glyph.Wave, colors.accent, 20)
+            else if (!ready) Tool(if (fetching) Glyph.Close else Glyph.Download,
                 (if (fetching) t("Cancel ", "Отменить ") else t("Download ", "Скачать ")) + label(v)) { installVoice(v) }
             else if (selectedVoice) IconArt(Glyph.Tick, colors.accent, 20)
         }

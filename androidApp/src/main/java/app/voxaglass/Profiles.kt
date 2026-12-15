@@ -19,7 +19,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.serialization.json.*
 
-private const val BANK = "https://raw.githubusercontent.com/buferu/VoxaGlass/main/catalog/studio/bank.json"
+private const val VOICE_ROOT = "https://raw.githubusercontent.com/buferu/VoxaGlass/voice-assets/bank-2"
+private const val BANK = "$VOICE_ROOT/bank.json"
 
 data class VoicePack(val size: Long, val sha: String, val url: String)
 
@@ -35,7 +36,7 @@ internal fun parseStudio(raw: String): List<Voice> {
         val sha = pack.getValue("sha256").jsonPrimitive.content
         val bytes = pack.getValue("bytes").jsonPrimitive.long
         require(voiceId.matches(id) && file == "$id.vpack" && checksum.matches(sha) && bytes in 4096L..180_000_000L)
-        VoicePack(bytes, sha, "https://github.com/buferu/VoxaGlass/releases/download/bank-2/$file")
+        VoicePack(bytes, sha, "$VOICE_ROOT/$file")
     }
     val ids = mutableSetOf<String>()
     val entries = root.getValue("voices").jsonArray.map { element ->
@@ -83,7 +84,7 @@ fun refreshStudio(ctx: Context): List<Voice> {
     http.connectTimeout = 7000
     http.readTimeout = 10000
     try {
-        prefs.getString("bank_etag_v2", null)?.let { http.setRequestProperty("If-None-Match", it) }
+        prefs.getString("voice_assets_etag", null)?.let { http.setRequestProperty("If-None-Match", it) }
         if (http.responseCode == 304) return studioProfiles(ctx)
         check(http.responseCode == 200)
         val data = http.inputStream.use { it.limited(256000) }
@@ -97,7 +98,7 @@ fun refreshStudio(ctx: Context): List<Voice> {
             target.failWrite(stream)
             throw e
         }
-        prefs.edit().putString("bank_etag_v2", http.getHeaderField("ETag")).apply()
+        prefs.edit().putString("voice_assets_etag", http.getHeaderField("ETag")).apply()
         return parsed
     } finally { http.disconnect() }
 }
@@ -108,9 +109,9 @@ private val inks = listOf(0xff134471, 0xff863550, 0xff28655e, 0xff623e87, 0xff96
 fun Portrait(profile: Voice?, size: Int, modifier: Modifier = Modifier) {
     val key = profile?.key.orEmpty()
     val seed = key.hashCode().ushr(1)
-    val tone = Color(inks[seed % inks.size])
+    val tone = Color(inks[(seed xor (seed ushr 11)) % inks.size])
     val name = if (LocalStudio.current.ru) profile?.ru else profile?.en
-    val glyph = name.orEmpty().take(2).uppercase()
+    val glyph = name.orEmpty().take(2).uppercase().ifEmpty { "♪" }
     Box(modifier.size(size.dp).clip(CircleShape).background(Brush.linearGradient(listOf(tone, tone.copy(alpha = .88f)))),
         contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -125,5 +126,4 @@ fun Portrait(profile: Voice?, size: Int, modifier: Modifier = Modifier) {
         }
         Txt(glyph, (size * .30f).toInt(), Color.White, true, center = true, lines = 1)
     }
-
 }

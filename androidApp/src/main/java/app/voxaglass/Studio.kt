@@ -96,6 +96,13 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         room = prefs.getInt("room", 0),
     ))
     val speech = Speech(app).also { it.sound = sound; it.headings = speakHeadings }
+    private val limitedGraphics by lazy {
+        val manager = app.getSystemService(android.app.ActivityManager::class.java)
+        val info = android.app.ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        manager.isLowRamDevice || info.totalMem < 3L * 1024 * 1024 * 1024
+    }
+    val useBackdrop get() = !contrast && (profile == 0 || (profile == 1 && !limitedGraphics))
     val lensSource by lazy { app.resources.openRawResource(R.raw.liquid).bufferedReader().use { it.readText() } }
     var spectrum by mutableStateOf<List<Float>>(emptyList())
 
@@ -318,7 +325,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
 
     fun installVoice(v: Voice) {
         val pack = v.pack ?: return
-        if (download == pack.url) { transfer?.cancel(); return }
+        if (download == pack.url) { if (percent < 100) transfer?.cancel(); return }
         if (download.isNotEmpty()) { message = t("A download is in progress", "Дождитесь загрузки"); return }
         percent = 0
         download = pack.url
@@ -326,10 +333,11 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             try {
                 withContext(Dispatchers.IO) {
                     val entry = Remote("bank-2", pack.url, pack.sha, v.en, v.ru, true)
-                    val archive = fetchVerified(app, entry) { percent = it }
+                    val archive = fetchVerified(app, entry) { percent = it.coerceAtMost(99) }
                     try {
                         ensureActive()
                         check(pack.size == 0L || archive.length() == pack.size)
+                        percent = 100
                         java.util.zip.ZipInputStream(archive.inputStream().buffered()).use { install(app, it, v.model) }
                     } finally { archive.delete() }
                 }

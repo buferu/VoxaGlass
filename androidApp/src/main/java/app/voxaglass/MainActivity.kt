@@ -80,16 +80,17 @@ class MainActivity : ComponentActivity() {
                 MaterialTheme(colorScheme = if (palette.light) lightColorScheme(primary = palette.accent)
                     else darkColorScheme(primary = palette.accent)) {
                     Box(Modifier.fillMaxSize()) {
-                        Box(Modifier.fillMaxSize().capture(content)) {
-                            Box(Modifier.fillMaxSize().capture(surface)) { Ambient() }
-                            CompositionLocalProvider(LocalBackdrop provides surface) {
+                        val layered = vm.useBackdrop
+                        Box(Modifier.fillMaxSize().then(if (layered) Modifier.capture(content) else Modifier)) {
+                            Box(Modifier.fillMaxSize().then(if (layered) Modifier.capture(surface) else Modifier)) { Ambient() }
+                            CompositionLocalProvider(LocalBackdrop provides (if (layered) surface else null)) {
                                 if (pip) {
                                     val c = vm.book?.cells?.getOrNull(vm.index)
                                     if (c != null) Box(Modifier.padding(8.dp)) { vm.Words(c, vm.index, small = true) }
                                 } else if (vm.stage < 4) vm.Introduction() else vm.Workspace()
                             }
                         }
-                        if (!pip) CompositionLocalProvider(LocalBackdrop provides content) {
+                        if (!pip) CompositionLocalProvider(LocalBackdrop provides (if (layered) content else null)) {
                             if (vm.stage == 4 && !vm.zen && vm.tab != 1) vm.Navigation(Modifier.align(Alignment.BottomCenter))
                             if (vm.stage == 4 && vm.tab == 1 && vm.book?.cells?.isNotEmpty() == true) Dock()
                             if (vm.sheet != Sheet.None) vm.Panel {
