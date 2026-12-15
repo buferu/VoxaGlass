@@ -55,7 +55,7 @@ assert assets["bank-2/bank.json"]["sha"] == hashlib.sha1(f"blob {len(bank)}\0".e
 for pack in json.loads(bank)["packages"].values():
     assert assets["bank-2/" + pack["file"]]["size"] == pack["bytes"]
 print("Voice assets and catalog manifest OK", flush=True)
-tree = {entry["path"]: entry["sha"] for entry in api(f"git/trees/{sha}?recursive=1")["tree"]
+tree = {entry["path"]: entry["sha"] for entry in api(f"git/trees/{sha}?recursive=1")["tree"]}
 for item in [row["preview"] for row in json.loads(bank)["voices"]]:
     data = (root / item).read_bytes()
     assert tree[item] == hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest(), item
