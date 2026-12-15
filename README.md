@@ -15,10 +15,10 @@
 
 ## Первый дубль
 
-1. [Соберите APK](docs/BUILD.md) и установите его на Android 8 или новее. Тестовые APK в [черновиках GitHub](https://github.com/buferu/VoxaGlass/releases) доступны участникам с правом записи.
+1. Скачайте [подписанный APK для ARM64](https://github.com/buferu/VoxaGlass/releases/download/v0.3.0/VoxaGlass-v0.3.0-arm64-v8a.apk) или [универсальную сборку](https://github.com/buferu/VoxaGlass/releases/download/v0.3.0/VoxaGlass-v0.3.0-universal.apk). [Сверьте SHA-256](docs/BUILD.md) и установите приложение.
 2. Выберите язык. Чтобы попробовать без подготовки, откройте **Каталог → Тексты → Вечерний эфир → В блокноты**.
 3. Нажмите слово в любой ячейке. Удерживайте его, чтобы поставить паузу, разделить фразу или изменить произношение.
-4. Нажмите на портрет, чтобы сменить голос. Нажмите на скорость и сдвиньте ползунок или введите, например, `1,43`. Для чтения с расстояния откройте **Текст** и увеличьте шрифт двумя пальцами.
+4. Нажмите на монограмму, чтобы сменить голос. Нажмите на скорость и сдвиньте ползунок или введите, например, `1,43`. Для чтения с расстояния откройте **Текст** и увеличьте шрифт двумя пальцами.
 5. Нажмите значок экспорта вверху. WAV, MP3 и M4A сохраняют озвучку, MP4 добавляет бегущие субтитры, SRT и VTT сохраняют разметку. Выберите ASUF, чтобы перенести сценарий вместе с репликами, настройками и заметками.
 
 Чтобы начать с чистого листа, выберите **+ → Пустой блокнот → Добавить ячейку**. Для групповой правки коснитесь номера реплики, отметьте нужные строки или нажмите **Выбрать все**. Выберите **Изменить выбранные**, включите нужные параметры и нажмите **Применить**. Если нужна только пауза, остальные поля можно оставить выключенными.
@@ -29,15 +29,26 @@
   <img src="docs/screens/ru0-speed.png" width="31%" alt="Ползунок скорости и точный ввод">
 </p>
 
-**[Послушать 36 голосов](docs/CATALOG.md#встроенные-голоса)** · [Скачать банк голосов](https://github.com/buferu/VoxaGlass/releases/tag/bank-1) · [Скачать сценарии ASUF](catalog/scripts/) · [Посмотреть результаты на Android](docs/QA.md)
+**[Послушать 46 голосов](docs/CATALOG.md#встроенные-голоса)** · [Скачать банк голосов](https://github.com/buferu/VoxaGlass/tree/voice-assets/bank-2) · [Скачать сценарии ASUF](catalog/scripts/) · [Посмотреть результаты на Android](docs/QA.md)
 
 ## Статус
 
-Сборка `0.2.0-alpha.1` предназначена для закрытого тестирования. [Результаты проверок](docs/QA.md), [история изменений](CHANGELOG.md) и [границы реализации](docs/SCOPE.md) отделяют работающие функции от требований [технического задания](promts/prompt.md) и [дизайн-спецификации](promts/design.md).
+[Версия 0.3.0 для Android](https://github.com/buferu/VoxaGlass/releases/tag/v0.3.0) доступна в GitHub Releases. Модели размещены отдельно в [ветке voice-assets](https://github.com/buferu/VoxaGlass/tree/voice-assets). [Результаты проверок](docs/QA.md), [история изменений](CHANGELOG.md) и [границы реализации](docs/SCOPE.md) отделяют работающие функции от требований [технического задания](promts/prompt.md) и [дизайн-спецификации](promts/design.md).
 
-[Публичный каталог](catalog/studio/bank.json) содержит 3 русских и 33 английских голоса. Для них используются пять моделей Piper, включая многоголосую LibriTTS-R. Портреты и копия каталога входят в приложение. При открытии списка голосов приложение проверяет обновления на GitHub. Распознавание языка фразы работает для русского и английского. Границы слов после начала фразы оценочные. Время подготовки зависит от процессора. В [карточке модели «Руслан»](licenses/ru_RU-ruslan.md) для набора данных указана лицензия CC BY-NC-SA 4.0. Перед распространением изучите [источники и условия](docs/THIRD_PARTY.md).
+[Публичный каталог](catalog/studio/bank.json) содержит 13 русских и 33 английских голоса. Дмитрий, Клара и все 46 примеров работают без загрузок. Нажмите ▶, чтобы послушать пример, или стрелку вниз, чтобы установить пакет. Он проверяется по SHA-256. В фильтрах первое нажатие включает язык или категорию, второе исключает, третье сбрасывает условие.
+
+Внутри блокнота нажмите лупу, введите часть текста или заголовка и нажмите на результат. По умолчанию заголовки не читаются. В настройках можно включить их озвучивание, отключить воспроизведение по нажатию или сбросить параметры без потери проектов.
+
+Распознавание языка фразы работает для русского и английского. Границы слов после начала фразы оценочные. Время подготовки зависит от процессора. В [карточке модели «Руслан»](licenses/ru_RU-ruslan.md) для набора данных указана лицензия CC BY-NC-SA 4.0. Перед распространением изучите [источники и условия](docs/THIRD_PARTY.md).
 
 ## Сборка
+
+Для работы с кодом достаточно клонировать основную ветку без архивов моделей.
+
+```powershell
+git clone --single-branch --branch main https://github.com/buferu/VoxaGlass.git
+cd VoxaGlass
+```
 
 Нужны JDK 21, Android SDK Platform 35, Build Tools 35.0.0 и Python 3.11+. Укажите путь к SDK в `ANDROID_HOME` или `local.properties`. В Windows можно вызывать Python через `py`.
 
@@ -55,6 +66,6 @@ py scripts/check.py
 
 VoxaGlass reads a script aloud on Android 8 or later. Open **Catalog → Scripts → After sunset → Add to notebooks**. Tap a word to start a take, hold it to add a pause, or open the player to adjust the sound. Export an ASUF project to preserve cell settings and silent cues.
 
-This Android alpha includes 36 offline speaker profiles across five Russian and English models. Tap the portrait to switch narrators or select cell numbers to batch edit pauses. Word timings are estimates. The Android app is the runnable target. The shared Kotlin module and Metal shader are the first steps towards an iOS port. See the [release notes](CHANGELOG.md) for limitations.
+The [Android 0.3.0 release](https://github.com/buferu/VoxaGlass/releases/tag/v0.3.0) includes two offline models and 46 short previews. Download additional models from the catalog. Search by heading or text, select several notebooks or cells to delete, and tap the edit icon next to a slider to enter a precise value. See the [release notes](CHANGELOG.md) for limitations.
 
-The [private draft](https://github.com/buferu/VoxaGlass/releases) is visible to collaborators with write access. Choose ARM64 for recent phones or the universal APK for an x86-64 emulator. You can compare the [36 voice samples](docs/CATALOG.md#встроенные-голоса) before installing.
+Choose ARM64 for recent phones or the universal APK for an x86-64 emulator. You can compare the [46 voice samples](docs/CATALOG.md#встроенные-голоса) before installing.
