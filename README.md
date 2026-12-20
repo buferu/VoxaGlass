@@ -13,6 +13,10 @@
   <img src="docs/screens/en1-catalog.png" width="31%" alt="Offline voice library in daylight mode">
 </p>
 
+## Ветка разработки
+
+В `main` готовится версия 0.4.0. [Руководство по репетициям, пульту и переносу блокнотов](docs/REHEARSAL.md) относится к исходному коду этой ветки. Пакеты по ссылкам ниже относятся к стабильной версии 0.3.0.
+
 ## Первый дубль
 
 1. Скачайте [подписанный APK для ARM64](https://github.com/buferu/VoxaGlass/releases/download/v0.3.0/VoxaGlass-v0.3.0-arm64-v8a.apk) или [универсальную сборку](https://github.com/buferu/VoxaGlass/releases/download/v0.3.0/VoxaGlass-v0.3.0-universal.apk). [Сверьте SHA-256](docs/BUILD.md) и установите приложение.

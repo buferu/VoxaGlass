@@ -7,7 +7,8 @@
 ```powershell
 py scripts/prepare.py
 py scripts/check.py
-.\gradlew.bat :shared:jvmTest :androidApp:testDebugUnitTest :androidApp:lintDebug
+.\gradlew.bat ktlintCheck detekt lintRelease testDebugUnitTest assembleDebug assembleRelease :shared:jvmTest --continue
+.\gradlew.bat :androidApp:lintDebug
 .\gradlew.bat :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest -PonlyAbi=x86_64
 ```
 
@@ -26,6 +27,8 @@ py scripts/check_media.py out/device/qa
 Чтобы дополнительно загрузить с GitHub и озвучить тестовую фразу моделью «Апрель», запустите `device.ps1` с параметром `-Online` на подключённом к сети AVD. Файлы сохраняются в `out/device/qa`. Требуются ffmpeg и ffprobe. Скрипт проверяет дорожки, уровень сигнала, длительность, содержимое ASUF и согласованность SRT с VTT.
 
 Последняя команда повторяет съёмку с увеличением шрифта до 130%, в широком окне 800 × 640 dp и с арабским направлением письма. Она меняет настройки тестового AVD, сохраняет снимки в `out/matrix` и восстанавливает прежние значения экрана в блоке `finally`.
+
+Дополнительная [сетевая проверка каталога](REHEARSAL.md#проверка-разработчиком) выполняется после индексации тестового архива. `py scripts/live_catalog.py` сверяет изображения, демозаписи и архивы с текущим публичным индексом.
 
 ## Локальная подпись
 

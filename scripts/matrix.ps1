@@ -24,7 +24,7 @@ function Save-VoxaReview([string]$name, [string]$matrix) {
     $log | Set-Content "$dest/tests.txt"
     if (!($log -match 'OK \(1 test\)')) { throw "See $dest/tests.txt" }
     foreach ($variant in ($matrix -split ',')) {
-        foreach ($page in 'language','notebooks','cells','selection','text','player','export','catalog','settings') {
+        foreach ($page in 'language','notebooks','cells','selection','text','player','export','catalog','settings','themes','rehearsal','speed','sound','archive','search','edit','voice','filters','batch') {
             $file = "$variant-$page.png"
             & $adb -s $Serial pull "/sdcard/Android/data/$pkg/files/qa/$file" "$dest/$file" | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Missing $file" }

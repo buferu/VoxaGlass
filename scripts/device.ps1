@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Force $target | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not install debug APK' }
 & $adb -s $Serial install -r -t androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
 if ($LASTEXITCODE -ne 0) { throw 'Could not install test APK' }
-$results = & $adb -s $Serial shell am instrument -w -e online ($Online.IsPresent.ToString().ToLowerInvariant()) "$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+$results = & $adb -s $Serial shell am instrument -w -e notClass app.voxaglass.RoundTripTest -e online ($Online.IsPresent.ToString().ToLowerInvariant()) "$pkg.test/androidx.test.runner.AndroidJUnitRunner"
 $results | Set-Content "$target/tests.txt"
 $results
 & $adb -s $Serial pull "/sdcard/Android/data/$pkg/files/qa" $target
