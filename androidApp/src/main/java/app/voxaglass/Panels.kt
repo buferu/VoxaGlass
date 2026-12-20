@@ -71,6 +71,7 @@ fun Studio.Panel(pip: () -> Unit) {
         Sheet.ImportUrl -> t("Import article", "Импорт статьи")
         Sheet.Sleep -> t("Sleep timer", "Таймер сна")
         Sheet.Sound -> t("Sound studio", "Обработка звука")
+        Sheet.Rehearse -> t("Micro-earpiece", "Микронаушник")
         Sheet.None -> return
     }
     val shade = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -154,6 +155,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                         RowAction(t("Player", "Плеер"), icon = Glyph.Wave) { sheet = Sheet.Player }
                                         ReadingControls(b)
                                     }
+                                    RowAction(t("Micro-earpiece", "Микронаушник"), icon = Glyph.Wave) { sheet = Sheet.Rehearse }
                                     RowAction(t("Smart pacing", "Подобрать темп"), icon = Glyph.Tune) { sheet = Sheet.Speed }
                                     RowAction(t("Mirror", "Зеркальный режим"), if (mirror) "✓" else "", Glyph.Expand) { mirror = !mirror; close() }
                                     RowAction(t("Picture in picture", "Картинка в картинке"), icon = Glyph.Expand, click = pip)
@@ -202,6 +204,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                 }
                                 Sheet.Player -> if (b != null) FullPlayer(b)
                                 Sheet.Sound -> SoundEditor()
+                                Sheet.Rehearse -> RehearsalPanel()
                                 Sheet.Sleep -> Column {
                                     var minutes by rememberSaveable { mutableStateOf(sleep.toString()) }
                                     Field(minutes, t("Minutes", "Минуты"), numeric = true) { minutes = it }
@@ -332,6 +335,7 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
     var pitch by rememberSaveable { mutableFloatStateOf(c?.pitch ?: 0f) }
     var gain by rememberSaveable { mutableFloatStateOf(c?.gain ?: 0f) }
     var mute by rememberSaveable { mutableStateOf(c?.muted == true) }
+    var pan by rememberSaveable { mutableFloatStateOf(c?.pan ?: 0f) }
     var collapsed by rememberSaveable { mutableStateOf(c?.collapsed == true) }
     Field(heading, t("Heading", "Заголовок")) { heading = it.take(240) }
     Field(text, s(R.string.text), multi = true) { text = it }
@@ -339,7 +343,7 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
     Action(s(R.string.save)) {
         if (text.isNotBlank()) {
             val next = (c ?: Cell(text)).copy(text = text, heading = heading.trim(), note = note, voice = v, speed = pace, pause = pause,
-                before = before, pitch = pitch, gain = gain, muted = mute, collapsed = collapsed)
+                before = before, pitch = pitch, pan = pan, gain = gain, muted = mute, collapsed = collapsed)
             edit(b.cells.toMutableList().apply { if (c == null) add(selected, next) else set(selected, next) })
         } else message = t("Add some text", "Введите текст")
     }
@@ -359,6 +363,8 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
     LiquidSlider(pitch, { pitch = it }, valueRange = -12f..12f)
     Txt(t("Gain", "Усиление") + "   " + gain + t(" dB", " дБ"))
     LiquidSlider(gain, { gain = it }, valueRange = -24f..12f)
+    Txt(t("Stereo balance", "Баланс каналов"))
+    LiquidSlider(pan, { pan = it }, valueRange = -1f..1f)
     if (c != null) {
         RowAction(t("Select multiple", "Выбрать несколько"), icon = Glyph.Select) {
             startSelection(b, selected); sheet = Sheet.None
@@ -416,6 +422,8 @@ fun Studio.FullPlayer(b: Book) {
             Pill(t("Sound", "Звук"), mod = Modifier.weight(1f)) { sheet = Sheet.Sound }
             Pill(if (sleep > 0) "$sleep " + t("min", "мин") else t("Sleep timer", "Таймер"), mod = Modifier.weight(1f)) { sheet = Sheet.Sleep }
         }
+        if (pace.shadow) RowAction(t("Repeat last phrase", "Повторить фразу"), icon = Glyph.Prev) { repeatPhrase() }
+        RowAction(t("Micro-earpiece", "Микронаушник"), if (waiting) t("Waiting", "Ожидание") else "", Glyph.Wave) { sheet = Sheet.Rehearse }
         Action(t("Export studio", "Экспорт"), icon = Glyph.Send) { sheet = Sheet.Export }
     }
 }
@@ -428,6 +436,7 @@ private fun Studio.SoundEditor() {
     val radio = Sound(listOf(0, 2, 3, 2, 1, 0, 1, -1, -2, -2), compress = true, room = 6)
     Strip {
         Pill(t("Flat", "Без эффектов"), config == flat) { config = flat }
+        Pill(t("Ultra-Clarity", "Микронаушник"), config.clarity) { config = Sound(clarity = true) }
         Pill(t("Podcast", "Подкаст"), config == speechPreset) { config = speechPreset }
         Pill(t("Warm radio", "Тёплый эфир"), config == radio) { config = radio }
     }

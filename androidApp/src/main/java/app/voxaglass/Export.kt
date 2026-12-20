@@ -32,7 +32,7 @@ suspend fun renderFile(
             (if (it.heading.isBlank()) "" else "## " + it.heading + "\n\n") + it.text
         })
         else -> {
-            val parts = book.segments(headings = speech.headings)
+            val parts = book.segments(headings = speech.headings, pace = speech.pace)
             require(parts.isNotEmpty())
             var frames = 0L
             val cues = mutableListOf<Cue>()

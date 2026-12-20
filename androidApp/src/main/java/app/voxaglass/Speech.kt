@@ -19,12 +19,23 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.math.*
 
 class PlaybackService : MediaSessionService() {
+    companion object {
+        var buttons: ((Int) -> Boolean)? = null
+    }
     private lateinit var session: MediaSession
     override fun onCreate() {
         super.onCreate()
         val attr = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build()
         val player = ExoPlayer.Builder(this).setAudioAttributes(attr, true).setHandleAudioBecomingNoisy(true).build()
-        session = MediaSession.Builder(this, player).build()
+        session = MediaSession.Builder(this, player).setCallback(object : MediaSession.Callback {
+            override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo,
+                intent: android.content.Intent): Boolean {
+                @Suppress("DEPRECATION")
+                val event = intent.getParcelableExtra<android.view.KeyEvent>(android.content.Intent.EXTRA_KEY_EVENT)
+                if (event != null && event.action == 0 && event.repeatCount == 0 && buttons?.invoke(event.keyCode) == true) return true
+                return super.onMediaButtonEvent(session, controllerInfo, intent)
+            }
+        }).build()
     }
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
     override fun onDestroy() {
@@ -46,25 +57,33 @@ const val RATE = 22050
 data class Segment(val cell: Int, val from: Int, val count: Int, val text: String, val pre: Int, val post: Int, val heading: Boolean = false)
 data class Clip(val file: File, val cues: List<Cue>, val duration: Int, val segment: Segment, val spectrum: List<List<Float>>)
 
-fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false, headings: Boolean = false): List<Segment> = buildList {
+fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false, headings: Boolean = false, pace: Pacing = Pacing()): List<Segment> = buildList {
     for (i in start..if (single) start else cells.lastIndex) {
         val c = cells[i]
         val words = c.words
         if (c.muted || words.isEmpty()) continue
         var j = if (i == start) word.coerceIn(words.indices) else 0
+        val lead = pace.scaled(c.before + pace.gaps[6])
         val intro = headings && j == 0 && tokenize(c.heading).isNotEmpty()
         if (intro) {
-            add(Segment(i, 0, tokenize(c.heading).size, c.heading, c.before, 180, heading = true))
+            add(Segment(i, 0, tokenize(c.heading).size, c.heading, lead, pace.scaled(180), heading = true))
         }
         while (j < words.size) {
             var end = j + 1
-            while (end < words.size && end - j < 20) {
+            while (end < words.size && end - j < (if (pace.shadow && !pace.clauses) pace.words else 20)) {
                 val gap = c.text.substring(words[end - 1].end, words[end].start)
-                if (gap.any { it in ".!?\n。؟" } || (end - j >= 8 && gap.contains(','))) break
+                val boundary = pace.gap(gap)
+                if (boundary >= 0 && (pace.gaps[boundary] > 0 || !pace.shadow && (boundary >= 2 || end - j >= 8) ||
+                        pace.shadow && pace.clauses)) break
                 end++
             }
-            val text = c.text.substring(words[j].start, words.getOrNull(end)?.start ?: c.text.length).trim()
-            add(Segment(i, j, end - j, text, if (j == 0 && !intro) c.before else 0, if (end == words.size) c.pause else 0))
+            val until = words.getOrNull(end)?.start ?: c.text.length
+            val text = c.text.substring(words[j].start, until).trim()
+            val tail = pace.gap(c.text.substring(words[end - 1].end, until))
+            val rest = pace.gaps.getOrNull(tail) ?: 0
+            val post = pace.scaled(rest + if (end == words.size) c.pause + pace.gaps[7] else 0)
+            val repeat = if (pace.shadow && !pace.wait) (pace.repeatMs * speed).roundToInt() else 0
+            add(Segment(i, j, end - j, text, if (j == 0 && !intro) lead else 0, post + repeat))
             j = end
         }
     }
@@ -73,6 +92,7 @@ fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false, headin
 fun ByteArray.sha256() = MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
 
 class Speech(private val context: Context) {
+    @Volatile var pace = Pacing()
     @Volatile var headings = false
     @Volatile var sound = Sound()
     private val lock = Mutex()
@@ -149,8 +169,8 @@ class Speech(private val context: Context) {
                 val samples = process(result.samples, result.sampleRate, factor / neural, tuned)
                 dsp.apply(samples)
                 rtf = (System.nanoTime() - started) * RATE / 1e9 / samples.size
-                val head = part.pre * RATE / 1000
-                val total = head + samples.size + part.post * RATE / 1000
+                val head = (part.pre * RATE.toLong() / 1000).toInt()
+                val total = head + samples.size + (part.post * RATE.toLong() / 1000).toInt()
                 val timed = align(tokenize(part.text), samples, RATE).map {
                     it.copy(index = it.index + part.from, ms = it.ms + part.pre, end = it.end + part.pre)
                 }
@@ -184,16 +204,16 @@ class Speech(private val context: Context) {
     }
 }
 
-fun wavHeader(bytes: Int): ByteArray = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+fun wavHeader(bytes: Int, channels: Int = 1): ByteArray = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
     put("RIFF".toByteArray())
     putInt(36 + bytes)
     put("WAVEfmt ".toByteArray())
     putInt(16)
     putShort(1)
-    putShort(1)
+    putShort(channels.toShort())
     putInt(RATE)
-    putInt(RATE * 2)
-    putShort(2)
+    putInt(RATE * 2 * channels)
+    putShort((2 * channels).toShort())
     putShort(16)
     put("data".toByteArray())
     putInt(bytes)

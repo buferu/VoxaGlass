@@ -22,6 +22,7 @@ data class Cell(
     val gain: Float = 0f,
     val pitch: Float = 0f,
     val heading: String = "",
+    val pan: Float = 0f,
 ) {
     val words get() = tokenize(text)
     fun estimate(speedFactor: Float) = if (muted) 0 else
@@ -63,7 +64,7 @@ data class Book(
         require(title.isNotBlank() && cells.size in 0..10000)
         require(speed in .1f..5f && cells.distinctBy { it.id }.size == cells.size)
         require(cells.all {
-            it.speed in .1f..5f && it.gain in -24f..12f && it.pitch in -12f..12f &&
+            it.pan in -1f..1f && it.speed in .1f..5f && it.gain in -24f..12f && it.pitch in -12f..12f &&
                 it.pause in 0..60000 && it.before in 0..60000 && it.text.length <= 200000 && it.heading.length <= 240
         })
         return this
@@ -79,7 +80,7 @@ data class Book(
 
 data class Token(val start: Int, val end: Int, val value: String)
 
-private val wordPattern = Regex("""[\p{L}\p{M}\d+]+(?:[’'\-][\p{L}\p{M}\d]+)*""")
+private val wordPattern = Regex("""\d{1,2}\.\d{1,2}\.\d{4}|\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?(?:[ \u00a0]?[₽%])?|[\p{L}\p{M}\d+]+(?:[’'\-][\p{L}\p{M}\d]+)*""")
 fun tokenize(text: String): List<Token> =
     wordPattern.findAll(text).map { Token(it.range.first, it.range.last + 1, it.value) }.toList()
 

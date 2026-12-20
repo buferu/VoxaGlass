@@ -42,6 +42,12 @@ import androidx.core.view.WindowCompat
 class MainActivity : ComponentActivity() {
     private val vm: Studio by viewModels()
     private var pip by mutableStateOf(false)
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            vm.tab == 1 && vm.sheet == Sheet.None && vm.button(event.keyCode)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onResume() {
         super.onResume()
         if (vm.stage == 4) vm.checkUpdates()

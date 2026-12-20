@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxaGlass</title>
+<style>
+body{margin:auto;max-width:45rem;background:#0a1018;color:#f4f7ff;font:18px/1.55 system-ui;padding:0 16px}
+header{position:sticky;top:0;background:#0a1018;padding:12px 0;border-bottom:1px solid #354354}
+button,input{font:inherit;border:0;border-radius:20px;padding:10px 15px;background:#1a293c;color:inherit;min-width:0}
+form,section,label{display:flex;gap:8px;margin:10px 0;align-items:center}input{flex:1;accent-color:#62d3ff}
+#play,button:hover,.on{background:#75d6ff;color:#081825}
+article{padding:10px 0;border-bottom:1px solid #243246}
+article button{padding:5px 3px;border-radius:5px;white-space:pre-wrap;background:none;text-align:left}
+small{display:block;color:#9eb5cf}
+</style>
+<header><strong id="title">VoxaGlass</strong>
+<section><button id="play">▶</button><button id="repeat">↶</button><output id="status"></output></section>
+<label><output id="speed"></output><input id="rate" type="range" min=".1" max="5" step=".01"></label>
+<form><input maxlength="400" required id="cue"><button id="say">Speak</button></form></header><main></main>
+<script>
+const el=id=>document.getElementById(id), session=location.hash.slice(1)
+let ru=false, busy=false
+async function send(op,args={}) {
+  if(busy && op==='poll')return
+  busy=true
+  try {
+    const res=await fetch('/cue',{method:'POST',headers:{'X-Session':session},body:JSON.stringify({op,...args})})
+    const data=await res.json()
+    if(data.cells) render(data)
+    el('status').textContent=(data.at+1)+' · '+(data.word+1)
+    el('play').textContent=data.waiting?(ru?'Дальше':'Next'):data.playing?(ru?'Пауза':'Pause'):(ru?'Читать':'Play')
+    if(document.activeElement!==el('rate')) el('rate').value=data.speed
+    el('speed').textContent=data.speed.toFixed(2)+'×'
+    document.querySelector('.on')?.classList.remove('on')
+    el(data.at+'-'+data.word)?.classList.add('on')
+    return true
+  } catch {el('status').textContent=ru?'Нет связи':'Offline'}
+  finally {busy=false}
+}
+function render(data){
+  ru=data.ru
+  document.documentElement.lang=ru?'ru':'en'
+  el('title').textContent=data.title
+  el('say').textContent=ru?'Сказать':'Speak'
+  el('cue').placeholder=ru?'Подсказка':'Quick cue'
+  el('repeat').textContent=ru?'↶ Повторить':'↶ Repeat'
+  const main=document.querySelector('main')
+  main.replaceChildren()
+  data.cells.forEach((c,cell)=>{
+    const row=document.createElement('article'), label=document.createElement('small')
+    label.textContent=(cell+1)+'   '+c.title
+    row.append(label)
+    c.words.forEach((start,word)=>{
+      const b=document.createElement('button')
+      b.textContent=c.text.slice(word?start:0,c.words[word+1])
+      b.id=cell+'-'+word
+      b.onclick=()=>send('go',{cell,word})
+      row.append(b)
+    })
+    main.append(row)
+  })
+}
+el('play').onclick=()=>send('toggle')
+el('repeat').onclick=()=>send('repeat')
+el('rate').oninput=e=>el('speed').textContent=e.target.value+'×'
+el('rate').onchange=e=>send('speed',{value:+e.target.value})
+document.querySelector('form').onsubmit=async e=>{
+  e.preventDefault()
+  const value=el('cue').value
+  if(await send('whisper',{value}))el('cue').value=''
+}
+send('load').then(ok=>{if(ok)setInterval(()=>{if(!document.hidden)send('poll')},800)})
+</script></html>

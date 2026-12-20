@@ -4,11 +4,13 @@ import kotlin.math.*
 
 val frequencies = listOf(32, 63, 125, 250, 500, 1000, 2000, 4000, 6000, 9000)
 
+@kotlinx.serialization.Serializable
 data class Sound(
     val bands: List<Int> = List(10) { 0 },
     val compress: Boolean = false,
     val room: Int = 0,
     val gate: Boolean = false,
+    val clarity: Boolean = false,
 ) {
     // Cascaded, constant-Q peaking filters. Keep the final band below Nyquist at 22.05 kHz.
     fun apply(samples: FloatArray) {
@@ -32,14 +34,15 @@ data class Sound(
                 samples[i] = y.toFloat()
             }
         }
-        if (!compress && room == 0 && !gate) return
+        if (clarity) ultraClarity(samples)
+        if ((!compress || clarity) && room == 0 && !gate) return
         var envelope = 0f
         for (i in samples.indices) {
             var value = samples[i]
             val peak = abs(value)
             envelope += (peak - envelope) * if (peak > envelope) .06f else .0007f
             if (gate) value *= (envelope / .018f).coerceIn(0f, 1f)
-            if (compress) value *= if (envelope > .19f) 1.55f * (.19f / envelope).pow(.7f) else 1.55f
+            if (compress && !clarity) value *= if (envelope > .19f) 1.55f * (.19f / envelope).pow(.7f) else 1.55f
             if (room > 0 && i > 1363) value += room * .01f * (samples[i - 911] * .6f + samples[i - 1363] * .4f)
             samples[i] = value.coerceIn(-1f, 1f)
         }

@@ -271,6 +271,7 @@ fun Studio.Preferences() {
                 Txt(t("Line spacing", "Межстрочный интервал") + "   " + line.rate(), color = colors.sub)
                 LiquidSlider(line, { line = it }, valueRange = 1.15f..1.9f, onValueChangeFinished = ::persist)
             }
+            if (matches("микронаушник пульт повтор micro earpiece repeat shadow remote")) RowAction(t("Micro-earpiece", "Микронаушник"), icon = Glyph.Wave) { sheet = Sheet.Rehearse }
             if (matches("папка память файлы folder storage export экспорт")) FolderPicker()
             if (matches("каталог github sources источники catalog")) RowAction(t("GitHub sources", "Источники GitHub"), sources.size.toString()) { sheet = Sheet.Source }
             if (matches("память кэш cache storage")) RowAction(t("Clear audio cache", "Очистить кэш звука"), icon = Glyph.Trash) {

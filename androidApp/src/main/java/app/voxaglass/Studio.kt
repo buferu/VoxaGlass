@@ -15,10 +15,12 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlinx.coroutines.*
+import kotlinx.serialization.encodeToString
+import android.view.KeyEvent
 
 enum class Sheet {
     Add, New, Edit, Batch, Details, Tools, Word, Voice, Speed, Player, Export, Language, Themes,
-    History, Source, Script, Folder, Dictionary, Find, ImportUrl, Sleep, Sound, None
+    History, Source, Script, Folder, Dictionary, Find, ImportUrl, Sleep, Sound, Rehearse, None
 }
 
 @Stable
@@ -89,13 +91,22 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     var download by mutableStateOf("")
     var percent by mutableIntStateOf(0)
     private var transfer: Job? = null
+    var pace by mutableStateOf(runCatching { codec.decodeFromString<Pacing>(prefs.getString("pace", "{}")!!) }.getOrDefault(Pacing()))
+        private set
+    fun pacing(value: Pacing) {
+        pace = value
+        speech.pace = value
+        persist()
+        restartIfActive()
+    }
     var sound by mutableStateOf(Sound(
+        clarity = prefs.getBoolean("clarity", false),
         bands = List(10) { prefs.getInt("eq$it", 0) },
         compress = prefs.getBoolean("compress", false),
         gate = prefs.getBoolean("gate", false),
         room = prefs.getInt("room", 0),
     ))
-    val speech = Speech(app).also { it.sound = sound; it.headings = speakHeadings }
+    val speech = Speech(app).also { it.pace = pace; it.sound = sound; it.headings = speakHeadings }
     private val limitedGraphics by lazy {
         val manager = app.getSystemService(android.app.ActivityManager::class.java)
         val info = android.app.ActivityManager.MemoryInfo()
@@ -113,9 +124,10 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             next.bands.forEachIndexed { i, db -> putInt("eq$i", db) }
             putBoolean("compress", next.compress)
             putBoolean("gate", next.gate)
+            putBoolean("clarity", next.clarity)
             putInt("room", next.room)
         }.apply()
-        if (playing && active?.id == book?.id) play(book, index, word.coerceAtLeast(0))
+        restartIfActive()
     }
     private val session = lazy {
         MediaController.Builder(app, SessionToken(app, ComponentName(app, PlaybackService::class.java))).buildAsync()
@@ -148,6 +160,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        PlaybackService.buttons = ::button
         viewModelScope.launch {
             runCatching {
                 val repo = withContext(store) { Library(app) }
@@ -165,6 +178,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     fun persist() {
         prefs.edit().apply {
             if (stage == 4) putString("lang", lang)
+            putString("pace", codec.encodeToString(pace))
             putString("id", currentId)
             putString("voice", voice)
             putBoolean("auto", auto)
@@ -204,6 +218,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     fun open(b: Book) {
+        if (b.id != currentId) disconnect()
         if (active?.id != b.id) stop()
         currentId = b.id
         bookSelection = emptySet()
@@ -234,6 +249,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         val changed = books.filter { it.deleted == 0L && it.id in ids }.map { it.copy(deleted = now, modified = now) }
         if (changed.isEmpty()) return
         bookSelection = emptySet()
+        if (currentId in ids) disconnect()
         if (active?.id in ids) stop()
         viewModelScope.launch {
             runCatching {
@@ -255,6 +271,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     fun resetSettings() {
+        disconnect()
         stop()
         timer(0)
         transfer?.cancel()
@@ -285,6 +302,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { setProfiles(loadProfiles()) }
         activeFilter = ""
         query("")
+        pacing(Pacing())
         applySound(Sound())
         persist()
         message = t("Settings restored", "Настройки сброшены")
@@ -299,6 +317,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     fun edit(cells: List<Cell>) {
+        disconnect()
         val b = book ?: return
         stop()
         save(b.copy(cells = cells))
@@ -421,7 +440,53 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         draft = ""
     }
 
+    private var nextPhrase: Segment? = null
+    private var resumeBook: Book? = null
+    private var lastPhrase: Segment? = null
+    var waiting by mutableStateOf(false)
+        private set
+    fun repeatPhrase() {
+        val b = active ?: return
+        val last = clips.getOrNull(player?.currentMediaItemIndex ?: -1)?.segment ?: lastPhrase ?: return
+        play(b, last.cell, last.from, singleCell)
+    }
+
+    fun trigger() {
+        val phrase = nextPhrase
+        val b = resumeBook ?: active
+        when {
+            waiting && phrase != null && b != null -> play(b, phrase.cell, phrase.from, singleCell, skipHeading = !phrase.heading)
+            !loading -> toggle()
+        }
+    }
+
+    fun button(code: Int): Boolean {
+        if (!pace.shadow || book == null || stage != 4) return false
+        when (code) {
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_PAGE_UP -> repeatPhrase()
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETOOK, KeyEvent.KEYCODE_MEDIA_NEXT,
+            KeyEvent.KEYCODE_PAGE_DOWN -> trigger()
+            else -> return false
+        }
+        return true
+    }
+
+    fun whisper(text: String) {
+        if (text.isBlank()) return
+        val previous = active?.takeIf { it.id == book?.id }
+        val resume = nextPhrase ?: clips.getOrNull(player?.currentMediaItemIndex ?: -1)?.segment
+        play(Book("VoxaGlass", listOf(Cell(text.take(400), pause = 0))))
+        if (previous != null) {
+            resumeBook = previous
+            nextPhrase = resume
+        }
+    }
+
     fun stop() {
+        nextPhrase = null
+        lastPhrase = null
+        resumeBook = null
+        waiting = false
         audition.stop()
         playingJob?.cancel()
         player?.stop()
@@ -437,7 +502,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         clips.clear()
     }
 
-    fun play(b: Book? = book, cell: Int = 0, from: Int = 0, single: Boolean = false, startPaused: Boolean = false) {
+    fun play(b: Book? = book, cell: Int = 0, from: Int = 0, single: Boolean = false, startPaused: Boolean = false, skipHeading: Boolean = false) {
         if (b == null || b.cells.isEmpty()) return
         stop()
         val chosen = voice
@@ -453,7 +518,13 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             try {
                 while (!controller.isDone) delay(25)
                 val p = requireNotNull(player)
-                val parts = withContext(Dispatchers.Default) { b.segments(cell, from, single, speakHeadings) }
+                val config = if (b.id == book?.id) pace else Pacing(numbers = pace.numbers)
+                val queue = withContext(Dispatchers.Default) {
+                    b.segments(cell, from, single, speakHeadings, config).dropWhile { skipHeading && it.heading }
+                }
+                val manual = config.shadow && config.wait
+                val parts = if (manual) queue.take(1) else queue
+                if (manual) nextPhrase = queue.getOrNull(1)
                 require(parts.isNotEmpty())
                 val missing = parts.firstNotNullOfOrNull { part ->
                     val key = b.cells[part.cell].voice.ifEmpty { voiceFor(part.text, b.voice.ifEmpty { chosen }, detect) }
@@ -470,7 +541,10 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 var complete = false
                 launch {
                     for ((i, part) in parts.withIndex()) {
-                        val clip = speech.render(b, part, chosen, detect)
+                        while (i > p.currentMediaItemIndex + 2) delay(300)
+                        val clip = withContext(Dispatchers.IO) {
+                            speech.render(b, part, chosen, detect).forEar(config, b.cells[part.cell].pan)
+                        }
                         ensureActive()
                         rtf = speech.rtf
                         offsets[i + 1] = offsets[i] + clip.duration
@@ -481,7 +555,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                             p.seekTo(i, 0)
                             p.setPlaybackSpeed(speed)
                             p.prepare()
-                            if (i == 0 && startPaused) p.pause() else p.play()
+                            if (i == 0 && preparingPaused) p.pause() else p.play()
                         }
                         if (i == 0) loading = false
                     }
@@ -492,6 +566,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                     playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED
                     val pos = p.currentMediaItemIndex
                     clips.getOrNull(pos)?.let { clip ->
+                        lastPhrase = clip.segment
                         index = clip.segment.cell
                         val at = p.currentPosition.toInt()
                         if (sheet == Sheet.Player) spectrum = clip.spectrum.getOrNull((at - clip.segment.pre) / 50).orEmpty()
@@ -501,8 +576,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                         duration = if (complete) offsets.last() else maxOf(time, b.duration)
                     }
                     if (complete && p.playbackState == Player.STATE_ENDED) {
-                        if (loop) { p.seekTo(0, 0); p.play() } else {
+                        if (loop && !manual && nextPhrase == null) { p.seekTo(0, 0); p.play() } else {
                             index = parts.last().cell
+                            waiting = nextPhrase != null
                             duration = offsets.last()
                             time = duration
                             break
@@ -521,7 +597,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
 
     fun toggle() {
         when {
-            loading -> stop()
+            waiting -> trigger()
+            loading -> { preparingPaused = !preparingPaused }
             active == null || active?.id != book?.id || player?.playbackState == Player.STATE_ENDED -> play()
             player?.playWhenReady == true -> player?.pause()
             else -> player?.play()
@@ -544,6 +621,34 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         speed = v.coerceIn(.1f, 5f)
         player?.setPlaybackSpeed(speed)
         if (commit) book?.let { save(it.copy(speed = speed)) }
+    }
+
+    var deskUrl by mutableStateOf("")
+        private set
+    private var desk: RemoteDesk? = null
+    fun disconnect() {
+        desk?.close()
+        desk = null
+        deskUrl = ""
+    }
+
+    fun connect() {
+        val b = book ?: return
+        disconnect()
+        val host = RemoteDesk(this, b.id)
+        desk = host
+        viewModelScope.launch {
+            try {
+                val url = host.start()
+                if (desk === host) deskUrl = url else host.close()
+            } catch (e: Exception) {
+                host.close()
+                if (desk === host) {
+                    disconnect()
+                    message = t("Connect to trusted Wi-Fi first", "Подключитесь к доверенной сети Wi-Fi")
+                }
+            }
+        }
     }
 
     fun timer(min: Int) {
@@ -630,6 +735,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        disconnect()
+        PlaybackService.buttons = null
         audition.stop()
         if (session.isInitialized()) MediaController.releaseFuture(controller)
         if (library.isCompleted && !library.isCancelled) {

@@ -305,7 +305,7 @@ fun BoxScope.Dock() {
             } else Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                     Portrait(currentVoice(b), 48, Modifier.clip(CircleShape).clickable { openVoices(true) }.semantics { contentDescription = t("Voice", "Голос") })
-                    Tool(Glyph.Prev, t("Previous", "Назад")) { if (index > 0) play(b, index - 1) else seek(0) }
+                    Tool(Glyph.Prev, if (pace.shadow) t("Repeat phrase", "Повторить фразу") else t("Previous", "Назад")) { if (pace.shadow) repeatPhrase() else if (index > 0) play(b, index - 1) else seek(0) }
                     PlayButton()
                     Tool(Glyph.Skip, t("Next", "Дальше")) { if (index < b.cells.lastIndex) play(b, index + 1) else seek(time + 5000) }
                     Speed()
