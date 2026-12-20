@@ -1,5 +1,6 @@
 // LiquidRefractiveGlass.agsl — Android 13+ (API 33+) RuntimeShader
 uniform shader backdrop;
+uniform float shine;
 uniform float2 resolution;         // Container size in px
 uniform float4 cornerRadii;        // Squircle corner radius in px
 uniform float refractionIndex;     // Optical bend strength (0.04..0.14, default 0.088)
@@ -70,7 +71,7 @@ half4 main(float2 fragCoord) {
     half innerDepth = half(pow(bevelFactor, 3.0) * (0.11 + 0.14 * lightAlign));
 
     // Final composite + anti-banding dither + 1px smooth AA edge
-    half3 rgb = mix(refracted, glassTint.rgb, glassTint.a) + half3(specular + innerDepth);
+    half3 rgb = mix(refracted, glassTint.rgb, glassTint.a) + half3((specular + innerDepth) * half(shine));
     rgb += half3((hash12(fragCoord) - 0.5) * noiseIntensity);
     half alpha = half(1.0 - smoothstep(-1.25, 0.0, dist));
     return half4(clamp(rgb, 0.0, 1.0) * alpha, alpha);

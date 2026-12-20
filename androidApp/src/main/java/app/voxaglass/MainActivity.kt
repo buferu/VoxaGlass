@@ -63,7 +63,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            val palette = palettes[vm.theme]
+            val palette = vm.optics.tune(palettes[vm.theme])
+            if (android.os.Build.VERSION.SDK_INT >= 29) DisposableEffect(vm) {
+                val manager = getSystemService(android.os.PowerManager::class.java)
+                val listener = android.os.PowerManager.OnThermalStatusChangedListener { vm.hot = it >= android.os.PowerManager.THERMAL_STATUS_MODERATE }
+                manager.addThermalStatusListener(listener)
+                onDispose { manager.removeThermalStatusListener(listener) }
+            }
             val surface = rememberGraphicsLayer()
             val content = rememberGraphicsLayer()
             SideEffect {
@@ -106,12 +112,23 @@ class MainActivity : ComponentActivity() {
                                 } else vm.message = vm.t("Picture-in-picture unavailable", "Режим «Картинка в картинке» недоступен")
                             }
                             vm.ConfirmDialog()
+                            vm.TagsDialog()
                             if (vm.incoming != null) vm.ProjectImport()
                             else if (vm.stage == 4 && vm.sheet == Sheet.None && vm.confirmation == null) vm.UpdateNotice()
                             if (vm.message.isNotEmpty()) {
-                                LaunchedEffect(vm.message) { delay(3600); vm.message = "" }
+                                LaunchedEffect(vm.message, vm.undo) { delay(5200); vm.message = ""; vm.undo = null }
                                 Glass(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(20.dp), z = 3,
-                                    action = { vm.message = "" }) { Txt(vm.message, mod = Modifier.padding(16.dp)) }
+                                    action = { vm.message = "" }) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Txt(vm.message, mod = Modifier.weight(1f, false).padding(16.dp))
+                                        if (vm.undo != null) Pill(vm.t("Undo", "Отменить"), true) {
+                                            val restore = vm.undo
+                                            vm.undo = null
+                                            vm.message = ""
+                                            restore?.invoke()
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -255,9 +272,16 @@ fun Studio.LanguageList(mod: Modifier, choose: (String) -> Unit) {
 
 @Composable
 fun Studio.Themes() {
-    listOf(t("Obsidian Liquid", "Обсидиан"), t("Crystal Daylight", "Горный хрусталь"),
-        t("Deep Aurora", "Северное сияние"), t("OLED Pure", "Чистый чёрный")).forEachIndexed { i, label ->
-        Glass(Modifier.fillMaxWidth(), picked = i == theme, action = { theme = i; persist() }) {
+    if (stage == 4) ThemeStudio()
+    val names = listOf(t("Obsidian Liquid", "Обсидиан"), t("Crystal Daylight", "Горный хрусталь"),
+        t("Deep Aurora", "Северное сияние"), t("OLED Pure", "Чистый чёрный"),
+        t("Midnight Emerald", "Ночной изумруд"), t("Smoked Bronze", "Дымчатая бронза"),
+        t("Cobalt Slate", "Кобальтовый сланец"), t("Volcanic Velvet", "Вулканический бархат"),
+        t("Graphite Studio", "Графит"), t("Warm Alabaster", "Тёплый алебастр"),
+        t("Nordic Frost", "Северный иней"), t("Champagne Quartz", "Золотистый кварц"))
+    listOf(0, 2, 3, 4, 5, 6, 7, 8, 1, 9, 10, 11).forEach { i ->
+        val label = names[i]
+        Glass(Modifier.fillMaxWidth(), picked = i == theme, action = { theme = i; optics = Optics(); persist() }) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(28.dp).background(palettes[i].bg, CircleShape)

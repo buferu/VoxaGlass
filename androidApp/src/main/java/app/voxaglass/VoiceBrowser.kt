@@ -62,8 +62,10 @@ class Audition(private val ctx: Context) {
                 next.setOnCompletionListener { if (player === it) stop() }
                 next.setOnErrorListener { p, _, _ -> if (player === p) { stop(); failed() }; true }
                 next.prepareAsync()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                android.util.Log.w("VoxaGlass", e.javaClass.simpleName)
                 stop()
                 failed()
             }
@@ -75,6 +77,7 @@ data class VoiceFilters(
     val rules: Map<String, Int> = emptyMap(),
     val order: Int = 0,
     val local: Boolean = false,
+    val reverse: Boolean = false,
 ) {
     fun cycle(key: String): VoiceFilters = copy(rules = when (rules[key]) {
         1 -> rules + (key to -1)
@@ -88,19 +91,26 @@ data class VoiceFilters(
         fun passes(value: String, languages: Boolean) = rules[value] != -1 &&
             (rules[value] == 1 || rules.none { (k, rule) -> rule == 1 && (k.length == 2) == languages })
         return passes(lang, true) && passes(v.category, false) &&
-            query.trim().split(' ').all { (v.en + " " + v.ru + " " + v.key).contains(it, true) }
+            (v.en + " " + v.ru + " " + v.key + " " + v.category).searches(query)
     }
 }
 
 fun Studio.filteredVoices(query: String, installedOnly: Boolean): List<Voice> {
-    val rows = (if (installedOnly) voicesList else collection).filter { filters.accepts(it, hasVoice(it), query) }
+    val rows = (if (installedOnly) voicesList else collection).filter { filters.accepts(it, hasVoice(it), query) && organizer.matches("voice:${it.key}") }
     return when (filters.order) {
         1 -> rows.sortedBy { label(it).lowercase() }
         2 -> rows.sortedByDescending { label(it).lowercase() }
-        3 -> rows.sortedBy { if (hasVoice(it)) 0 else it.pack?.size ?: 0L }
+        3 -> rows.sortedBy { it.pack?.size ?: 0L }
         4 -> rows.sortedByDescending { hasVoice(it) }
+        5 -> rows.sortedBy { it.langCode }
+        6 -> rows.sortedBy { it.category }
+        7 -> rows.sortedByDescending { it.key in organizer.data.favorites }
+        8 -> rows.sortedBy { organizer.data.benchmarks[it.key] ?: Double.MAX_VALUE }
+        9 -> rows.sortedByDescending { organizer.data.uses[it.key] ?: 0 }
+        10 -> rows.sortedBy { it.gender }
+        11 -> rows.sortedByDescending { it.hz }
         else -> rows
-    }
+    }.let { if (filters.reverse) it.reversed() else it }
 }
 
 @Composable
@@ -112,6 +122,7 @@ fun Studio.VoiceTools(count: Int, installedOnly: Boolean = false) {
                 filters = filters.copy(local = !filters.local)
             }
         }
+        TagButton("voice")
         Spacer(Modifier.weight(1f))
         Txt(count.toString() + " / " + (if (installedOnly) voicesList.size else collection.size), 14, colors.sub)
         Tool(Glyph.Tune, t("Filter and sort", "Фильтры и сортировка"),
@@ -135,9 +146,11 @@ fun Studio.VoiceTools(count: Int, installedOnly: Boolean = false) {
                         else -> id.uppercase()
                     }, mark, danger = filters.rules[id] == -1) { filters = filters.cycle(id) }
                 }
-                Txt(t("Sort", "Порядок"), 17, bold = true)
+                SwitchRow(t("Reverse order","Обратный порядок"), filters.reverse) { filters = filters.copy(reverse = it) }
                 listOf(t("Recommended", "Рекомендуемые"), "А → Я / A → Z", "Я → А / Z → A",
-                    t("Download size", "Размер загрузки"), t("Installed first", "Сначала установленные"))
+                    t("Download size", "Размер загрузки"), t("Installed first", "Сначала установленные"),
+                    t("Language","Язык"), t("Category","Категория"), t("Favorites","Избранные"), t("Synthesis speed","Скорость синтеза"),
+                    t("Most used","Часто используемые"), t("Gender","Пол"), t("Sample rate","Частота записи"))
                     .forEachIndexed { i, label ->
                         RowAction(label, if (filters.order == i) "✓" else "") { filters = filters.copy(order = i) }
                     }
@@ -180,6 +193,7 @@ fun Studio.VoiceRow(v: Voice, modifier: Modifier = Modifier, picker: Boolean = f
                     else -> suffix
                 }, 13, colors.sub)
             }
+            TagButton("voice:${v.key}")
             Tool(if (listening) Glyph.Pause else Glyph.Play, t("Preview ", "Прослушать ") + label(v), colors.accent) { listen(v) }
             if (fetching && percent == 100) IconArt(Glyph.Wave, colors.accent, 20)
             else if (!ready) Tool(if (fetching) Glyph.Close else Glyph.Download,

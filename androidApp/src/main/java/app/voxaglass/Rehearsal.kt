@@ -25,7 +25,7 @@ data class Pacing(
     fun gap(s: String) = when {
         '\n' in s -> 5
         "..." in s || '…' in s -> 4
-        s.any { it in "!?:؟" && it != ':' } -> 3
+        s.any { it in "!?؟" } -> 3
         '.' in s || '。' in s -> 2
         ';' in s || ':' in s -> 1
         ',' in s -> 0

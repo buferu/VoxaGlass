@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.*
 @Immutable
 data class Palette(val bg: Color, val accent: Color, val ink: Color, val sub: Color, val light: Boolean = false) {
     val speaking = if (light) Color(0xff004329) else Color(0xff6bffb8)
-    val action = if (light) Color(0xff0068cd) else accent
+    val action = accent
     val danger = if (light) Color(0xffb51233) else Color(0xffff8290)
     val onAccent = if (light) Color.White else Color(0xff041523)
 }
@@ -47,6 +47,14 @@ val palettes = listOf(
     Palette(Color(0xfff2f5fa), Color(0xff004898), Color(0xff0d1526), Color(0xff4b5973), true),
     Palette(Color(0xff060d16), Color(0xff38f2c6), Color(0xfff2fbff), Color(0xffa4c7d7)),
     Palette(Color.Black, Color(0xff52cfff), Color.White, Color(0xffa3b1c6)),
+    Palette(Color(0xff061711), Color(0xff77e4b7), Color(0xfff1fff8), Color(0xffaccbbb)),
+    Palette(Color(0xff191310), Color(0xffffc684), Color(0xfffff7ee), Color(0xffd0bfae)),
+    Palette(Color(0xff0b1630), Color(0xffb3d2ff), Color(0xfff2f6ff), Color(0xffb7c5e1)),
+    Palette(Color(0xff1d1018), Color(0xffffacc3), Color(0xfffff6fb), Color(0xffdbbbca)),
+    Palette(Color(0xff101113), Color(0xffd5dae0), Color(0xfffafafa), Color(0xffc1c3c6)),
+    Palette(Color(0xfffaf6ec), Color(0xff74401e), Color(0xff251d14), Color(0xff615444), true),
+    Palette(Color(0xfff0f9fc), Color(0xff00566d), Color(0xff0b2330), Color(0xff385569), true),
+    Palette(Color(0xfffbf2e7), Color(0xff783d26), Color(0xff281c18), Color(0xff635147), true),
 )
 
 val LocalPalette = staticCompositionLocalOf { palettes[0] }
@@ -68,13 +76,14 @@ fun Modifier.capture(layer: GraphicsLayer) = drawWithContent {
 @Composable
 fun Ambient() {
     val c = colors
+    val light = LocalStudio.current.optics.glow
     Canvas(Modifier.fillMaxSize().background(c.bg)) {
         fun glow(center: Offset, radius: Float, color: Color) {
             drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, radius), radius, center)
         }
-        val gain = if (c.bg == Color.Black) .025f else if (c.light) .13f else .14f
+        val gain = if (c.bg == Color.Black) 0f else light * (if (c.light) .07f else .11f)
         glow(Offset(size.width * .78f, size.height * .1f), size.minDimension * .85f, c.accent.copy(alpha = gain))
-        glow(Offset(0f, size.height * .54f), size.minDimension * .95f, Color(0xff5477fa).copy(alpha = gain * .74f))
+        glow(Offset(0f, size.height * .54f), size.minDimension * .95f, c.accent.copy(alpha = gain * .74f))
         glow(Offset(size.width * .75f, size.height), size.minDimension * .8f, c.accent.copy(alpha = gain * .6f))
     }
 }
@@ -82,19 +91,20 @@ fun Ambient() {
 @RequiresApi(33)
 private class Lens(code: String) {
     val shader = RuntimeShader(code)
-    fun effect(w: Float, h: Float, r: Float, z: Int, c: Palette, density: Float, balanced: Boolean): RenderEffect {
+    fun effect(w: Float, h: Float, r: Float, z: Int, c: Palette, density: Float, balanced: Boolean, optics: Optics, hot: Boolean): RenderEffect {
         shader.apply {
             setFloatUniform("resolution", w, h)
             setFloatUniform("cornerRadii", r, r, r, r)
-            setFloatUniform("refractionIndex", when (z) { 1 -> .04f; 2 -> .095f; else -> .11f })
-            setFloatUniform("chromaticAberration", .005f)
+            setFloatUniform("refractionIndex", optics.bend * when (z) { 1 -> .04f; 2 -> .095f; else -> .11f })
+            setFloatUniform("chromaticAberration", if (hot) 0f else optics.fringe * .005f)
             setFloatUniform("edgeBevelWidth", 10f * density)
             setFloatUniform("lightDir", -.6f, -.8f)
             setFloatUniform("touchPos", w * .5f, h * .5f)
             setFloatUniform("touchRipple", 0f)
             setFloatUniform("noiseIntensity", .012f)
+            setFloatUniform("shine", optics.shine)
             if (c.light) setFloatUniform("glassTint", 1f, 1f, 1f, .52f)
-            else setFloatUniform("glassTint", .65f, .83f, 1f, if (z == 1) .055f else .09f)
+            else setFloatUniform("glassTint", .65f + optics.warmth * .2f, .83f, .9f - optics.warmth * .1f, if (z == 1) .055f else .09f)
         }
         val lens = NativeEffect.createRuntimeShaderEffect(shader, "backdrop")
         if (balanced && z == 1) return lens.asComposeRenderEffect()
@@ -121,7 +131,7 @@ fun Glass(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val hovered by source.collectIsHoveredAsState()
-    val scale by animateFloatAsState(if (pressed) .96f else if (hovered) 1.012f else 1f, spring(.7f, 900f), label = "press")
+    val scale by animateFloatAsState(if (vm.reduced) 1f else if (pressed) .96f else if (hovered) 1.012f else 1f, spring(.7f, 900f), label = "press")
     val shape = RoundedCornerShape(radius.dp)
     val optics = Build.VERSION.SDK_INT >= 33 && vm.useBackdrop
     val lens = if (Build.VERSION.SDK_INT >= 33 && vm.useBackdrop && bg != null) remember(vm) { Lens(vm.lensSource) } else null
@@ -134,9 +144,9 @@ fun Glass(
         if (bg != null && !vm.contrast) {
             val density = LocalDensity.current.density
             var bounds by remember { mutableStateOf(IntSize.Zero) }
-            val effect = remember(bounds, lens, c, z, radius, density, vm.profile) {
+            val effect = remember(bounds, lens, c, z, radius, density, vm.profile, vm.optics, vm.hot) {
                 if (Build.VERSION.SDK_INT >= 33 && lens != null && bounds != IntSize.Zero) {
-                    lens.effect(bounds.width.toFloat(), bounds.height.toFloat(), radius * density, z, c, density, vm.profile == 1)
+                    lens.effect(bounds.width.toFloat(), bounds.height.toFloat(), radius * density, z, c, density, vm.profile == 1 || vm.hot, vm.optics, vm.hot)
                 } else if (Build.VERSION.SDK_INT >= 31 && vm.profile != 2) BlurEffect(16f, 16f, TileMode.Clamp)
                 else null
             }
@@ -174,6 +184,8 @@ fun Txt(
 }
 
 enum class Glyph(val svg: String) {
+    Reset("M3 4V10H9 M3 10C5 3 14 1 19 7C25 15 16 25 8 20C6 19 5 18 4 16"),
+    Tag("M3 3H12L21 12L12 21L3 12Z M8 8H8.5"),
     Download("M12 3V16M6 10L12 16L18 10M4 16V20H20V16"),
     Select("M8 3H5Q3 3 3 5V19Q3 21 5 21H19Q21 21 21 19V12M8 11L12 15L21 4"),
     Books("M5 3H18Q20 3 20 5V21H6Q3 21 3 18V6Q3 3 5 3ZM3 18Q3 15 6 15H20M8 3V15"),
@@ -243,15 +255,19 @@ fun Pill(label: String, picked: Boolean = false, mod: Modifier = Modifier, compa
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LiquidSlider(
+fun PrecisionSettingControl(
     value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     onValueChangeFinished: (() -> Unit)? = null,
-    exact: Boolean = true, whole: Boolean = false, offset: Int = 0,
+    exact: Boolean = true, whole: Boolean = false, offset: Int = 0, default: Float = 0f, even: Boolean = false,
 ) {
     val c = colors
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Slider(value, onValueChange, Modifier.weight(1f), enabled = enabled, valueRange = valueRange,
+    Slider(value, { n -> onValueChange(when {
+        even -> (kotlin.math.round(n / 2f) * 2f).coerceIn(valueRange)
+        whole -> kotlin.math.round(n)
+        else -> kotlin.math.round(n * 100f) / 100f
+    }) }, Modifier.weight(1f), enabled = enabled, valueRange = valueRange,
         onValueChangeFinished = onValueChangeFinished,
         thumb = {
             Box(Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(Brush.linearGradient(
@@ -266,11 +282,27 @@ fun LiquidSlider(
         if (exact) {
             var editing by remember { mutableStateOf(false) }
             val vm = LocalStudio.current
-            Tool(Glyph.Edit, vm.t("Enter value", "Ввести значение"), c.accent) { if (enabled) editing = true }
+            val shown = if (whole) (value.toInt() + offset).toString() else (kotlin.math.round(value * 100f) / 100f).toString()
+            Pill(shown, compact = true, mod = Modifier.semantics { contentDescription = shown }) { if (enabled) editing = true }
             if (editing) vm.NumberEntry(value + offset, (valueRange.start + offset)..(valueRange.endInclusive + offset),
-                whole, { editing = false }) {
+                whole, { editing = false }, even) {
                 onValueChange(it - offset)
                 onValueChangeFinished?.invoke()
+            }
+        }
+        val origin = default.coerceIn(valueRange)
+        val feedback = LocalHapticFeedback.current
+        val owner = LocalStudio.current
+        Tool(Glyph.Reset, owner.t("Reset value", "Сбросить значение"), if (value == origin) c.sub else c.accent) {
+            if (enabled && value != origin) {
+                val previous = value
+                if (owner.haptic) feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                onValueChange(origin)
+                onValueChangeFinished?.invoke()
+                owner.offerUndo {
+                    onValueChange(previous)
+                    onValueChangeFinished?.invoke()
+                }
             }
         }
     }

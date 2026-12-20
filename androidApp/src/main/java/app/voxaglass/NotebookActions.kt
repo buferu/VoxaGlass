@@ -71,13 +71,19 @@ fun Studio.MarkedLine(value: String, heading: Boolean = false) {
 @Composable
 fun Studio.CellSearch(b: Book) {
     val needle = cellQuery.trim()
-    val hits by produceState<List<Int>?>(null, b.cells, needle) {
+    var filter by remember { mutableStateOf(0) }
+    var speaker by remember { mutableStateOf("") }
+    val labels = organizer.data.links
+    val selectedTags = organizer.filters["cell"]
+    val hits by produceState<List<Int>?>(null, b.cells, needle, filter, speaker, labels, selectedTags) {
         value = null
         value = withContext(Dispatchers.Default) {
             b.cells.indices.filter { i ->
                 if (i % 64 == 0) ensureActive()
                 val c = b.cells[i]
-                needle.isEmpty() || c.heading.contains(needle, true) || c.text.contains(needle, true)
+                (c.heading.searches(needle) || c.text.searches(needle)) && (filter == 0 || c.muted == (filter == 2)) &&
+                    (speaker.isBlank() || c.voice.ifBlank { b.voice.ifBlank { voice } } == speaker) &&
+                    (selectedTags?.matches(labels["cell:${b.id}:${c.id}"].orEmpty()) != false)
             }
         }
     }
@@ -86,6 +92,13 @@ fun Studio.CellSearch(b: Book) {
             cellQuery = it.take(240)
         }
         Tool(Glyph.Close, t("Exit search", "Закрыть поиск")) { finding = false; cellQuery = "" }
+    }
+    Strip {
+        TagButton("cell")
+        listOf(t("All","Все"), t("Active","Активные"), t("Muted","Без звука")).forEachIndexed { i, name ->
+            Pill(name, filter == i, compact = true) { filter = i }
+        }
+        voicesList.forEach { v -> Pill(label(v), speaker == v.key, compact = true) { speaker = if (speaker == v.key) "" else v.key } }
     }
     val results = hits ?: return
     Txt(if (results.isEmpty()) t("No matches", "Ничего не найдено") else cellCount(results.size, ru),
@@ -99,7 +112,17 @@ fun Studio.CellSearch(b: Book) {
                 finding = false
             }) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MarkedLine("#" + (i + 1) + "  " + c.heading, true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { MarkedLine("#" + (i + 1) + "  " + c.heading, true) }
+                        TagButton("cell:${b.id}:${c.id}")
+                        Tool(Glyph.Play, t("Play match","Читать с совпадения")) {
+                            val offset = c.text.indexOf(needle, ignoreCase = true)
+                            val first = c.words.indexOfFirst { it.end > offset }.coerceAtLeast(0)
+                            jumpTo = i
+                            finding = false
+                            play(b, i, first)
+                        }
+                    }
                     val at = c.text.indexOf(needle, ignoreCase = true)
                     val start = (at - 28).coerceAtLeast(0)
                     MarkedLine((if (start > 0) "…" else "") + c.text.substring(start, minOf(c.text.length, start + 310)))

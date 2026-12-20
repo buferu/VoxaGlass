@@ -49,7 +49,7 @@ fun Studio.ReadingControls(b: Book) {
     var position by remember(index) { mutableFloatStateOf(index.toFloat()) }
     if (b.cells.size > 1) {
         Txt(t("Go to cell", "Перейти к ячейке") + "   " + (position.roundToInt() + 1) + " / " + b.cells.size)
-        LiquidSlider(position, { position = it }, whole = true, offset = 1, valueRange = 0f..b.cells.lastIndex.toFloat(),
+        PrecisionSettingControl(position, { position = it }, whole = true, offset = 1, valueRange = 0f..b.cells.lastIndex.toFloat(),
             onValueChangeFinished = { play(b, position.roundToInt()); sheet = Sheet.None })
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -57,12 +57,12 @@ fun Studio.ReadingControls(b: Book) {
         Txt(t("Text size", "Размер текста") + "   " + size, mod = Modifier.weight(1f))
         var exactSize by remember { mutableStateOf(false) }
         Tool(Glyph.Edit, t("Text size", "Размер текста")) { exactSize = true }
-        if (exactSize) NumberEntry(size.toFloat(), 16f..48f, true, { exactSize = false }) {
-            size = it.toInt()
+        if (exactSize) NumberEntry(size.toFloat(), 16f..48f, false, { exactSize = false }) {
+            size = it
             persist()
         }
         for (delta in listOf(-2, 2)) {
-            Pill(if (delta > 0) "A+" else "A−") { size = (size + delta).coerceIn(16, 48); persist() }
+            Pill(if (delta > 0) "A+" else "A−") { size = (size + delta).coerceIn(16f, 48f); persist() }
         }
     }
     RowAction(t("Focus", "Без панелей"), icon = Glyph.Expand) { zen = true; sheet = Sheet.None }
@@ -113,11 +113,8 @@ fun Studio.Milliseconds(label: String, value: Int, onValue: (Int) -> Unit) {
         Pill("+50") { set(value + 50) }
     }
     // The first half covers short speech pauses, the second reaches one minute.
-    val slider = if (value <= 2000) value / 4000f else .5f + (value - 2000) / 116000f
-    LiquidSlider(slider, exact = false, onValueChange = {
-        val ms = if (it <= .5f) it * 4000 else 2000 + (it - .5f) * 116000
-        set((ms / 10).roundToInt() * 10)
-    })
+    PrecisionSettingControl(value.toFloat(), { set(it.roundToInt()) }, valueRange = 0f..60000f, whole = true,
+        default = if (label.endsWith("after") || label.endsWith("после")) 350f else 0f)
     Strip { for (ms in listOf(0, 250, 500, 1000, 2000, 5000)) Pill(ms.toString(), value == ms, compact = true) { set(ms) } }
 }
 
@@ -171,13 +168,13 @@ fun Studio.BatchEditor(b: Book) {
         }
     }
     Property(3, t("Speed", "Скорость") + "   " + rate.rate()) {
-        LiquidSlider(rate, { rate = it }, valueRange = .1f..5f)
+        PrecisionSettingControl(rate, { rate = it }, valueRange = .1f..5f, default = 1f)
     }
     Property(4, t("Pitch", "Высота тона") + "   " + pitch) {
-        LiquidSlider(pitch, { pitch = it }, valueRange = -12f..12f)
+        PrecisionSettingControl(pitch, { pitch = it }, valueRange = -12f..12f)
     }
     Property(5, t("Gain", "Усиление") + "   " + gain) {
-        LiquidSlider(gain, { gain = it }, valueRange = -24f..12f)
+        PrecisionSettingControl(gain, { gain = it }, valueRange = -24f..12f)
     }
     Property(6, t("Mute", "Без звука")) { ToggleValue(mute) { mute = it } }
     Property(7, t("Collapse", "Свернуть")) { ToggleValue(collapse) { collapse = it } }

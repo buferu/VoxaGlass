@@ -24,12 +24,12 @@ fun Studio.RehearsalPanel() {
         SwitchRow(t("Natural clauses", "По знакам препинания"), pace.clauses) { pacing(pace.copy(clauses = it)) }
         if (!pace.clauses) {
             Txt(t("Words per phrase", "Слов во фразе"))
-            LiquidSlider(pace.words.toFloat(), { pacing(pace.copy(words = it.roundToInt())) }, valueRange = 4f..12f, whole = true)
+            PrecisionSettingControl(pace.words.toFloat(), { pacing(pace.copy(words = it.roundToInt())) }, valueRange = 4f..12f, default = 8f, whole = true)
         }
         SwitchRow(t("Wait for a click", "Ждать нажатия"), pace.wait) { pacing(pace.copy(wait = it)) }
         if (!pace.wait) {
             Txt(t("Repeat pause · ms", "Пауза для повтора · мс"))
-            LiquidSlider(pace.repeatMs.toFloat(), { pacing(pace.copy(repeatMs = it.roundToInt())) }, valueRange = 500f..5000f, whole = true)
+            PrecisionSettingControl(pace.repeatMs.toFloat(), { pacing(pace.copy(repeatMs = it.roundToInt())) }, valueRange = 500f..5000f, default = 1500f, whole = true)
         }
         Txt(t("Clicker Page Up repeats. Page Down plays the next cue.", "На кликере Page Up повторяет фразу, Page Down запускает следующую."), 14, colors.sub)
     }

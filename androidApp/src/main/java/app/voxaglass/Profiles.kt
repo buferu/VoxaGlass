@@ -59,7 +59,8 @@ internal fun parseStudio(raw: String): List<Voice> {
         require(field("preview").matches(Regex("catalog/(samples|previews)/[A-Za-z0-9_-]+\\.ogg")))
         require(checksum.matches(field("sha256")) && field("category") in setOf("anime","studio","character","retro"))
         Voice(id, label("en"), label("ru"), R.drawable.pearl, speaker, model, pitch, tempo,
-            field("category"), field("preview"), field("sha256"), packs[model], avatar = item["avatarSha256"]?.jsonPrimitive?.content.orEmpty())
+            field("category"), field("preview"), field("sha256"), packs[model], avatar = item["avatarSha256"]?.jsonPrimitive?.content.orEmpty(),
+            gender = item["gender"]?.jsonPrimitive?.content.orEmpty(), hz = item["hz"]?.jsonPrimitive?.int ?: 0)
     }
     require(voices.all { base -> entries.any { it.key == base.key && it.model == base.key && it.pack == null } })
     require(entries.distinctBy { it.model to it.speaker }.size == entries.size)

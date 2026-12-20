@@ -48,7 +48,8 @@ class PlaybackService : MediaSessionService() {
 data class Voice(val key: String, val en: String, val ru: String, val art: Int, val speaker: Int = 0,
     val model: String = key, val pitch: Float = 0f, val tempo: Float = 1f,
     val category: String = "studio", val sample: String = "", val checksum: String = "",
-    val pack: VoicePack? = null, val langCode: String = key.take(2).lowercase(), val avatar: String = "")
+    val pack: VoicePack? = null, val langCode: String = key.take(2).lowercase(), val avatar: String = "",
+    val gender: String = "", val hz: Int = 0)
 val voices = listOf(
     Voice("ru_RU-dmitri", "Dmitri", "Дмитрий", R.drawable.prism),
     Voice("en_US-ljspeech", "Clara", "Клара", R.drawable.pearl),
@@ -152,7 +153,7 @@ class Speech(private val context: Context) {
             lock.withLock {
                 val cell = book.cells[part.cell]
                 val key = cell.voice.ifEmpty { voiceFor(part.text, book.voice.ifEmpty { default }, auto) }
-                val line = spokenText(part.text, book.rules)
+                val line = spokenText(if (pace.numbers) normalize(part.text, key.startsWith("ru")) else part.text, book.rules)
                 val dsp = sound
                 val profile = profiles.firstOrNull { it.key == key }
                 val sig = listOf(key, profile, line, part, cell.speed, cell.pitch, cell.gain, speed, dsp).toString().toByteArray().sha256()
@@ -197,7 +198,9 @@ class Speech(private val context: Context) {
     suspend fun clear() = withContext(Dispatchers.IO) {
         lock.withLock {
             clips.clear()
-            cache.listFiles()?.filter { it.extension == "wav" }?.forEach { it.delete() }
+            cache.listFiles()?.filter { it.extension in setOf("wav", "tmp") }?.forEach { check(it.delete()) }
+            context.cacheDir.listFiles()?.filter { it.extension in setOf("ogg", "asuf", "vpack", "part", "png") &&
+                it.name.substringBefore('.').matches(Regex("[0-9a-f]{64}")) }?.forEach { check(it.delete()) }
             engine?.release()
             engine = null
         }

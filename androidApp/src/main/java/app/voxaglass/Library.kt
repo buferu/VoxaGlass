@@ -116,6 +116,11 @@ class Library(context: Context) : AutoCloseable {
         }
     }
 
+    fun purge(id: String) = transaction {
+        write("DELETE FROM cells_fts WHERE notebook_id=?", id)
+        write("DELETE FROM notebooks WHERE id=?", id)
+    }
+
     override fun close() = db.close()
 }
 
@@ -127,7 +132,7 @@ data class NotebookSettings(
     val auto: Boolean = true,
     val headings: Boolean = false,
     val font: Int = 0,
-    val size: Int = 24,
+    val size: Float = 24f,
     val line: Float = 1.4f,
     val theme: Int = 0,
     val dictionary: Map<String, String> = emptyMap(),
@@ -137,7 +142,7 @@ data class NotebookSettings(
 ) {
     init {
         require(sound.bands.size == 10 && sound.bands.all { it in -9..9 } && sound.room in 0..40)
-        require(font in 0..3 && size in 16..48 && line in 1.15f..1.9f && theme in 0..11)
+        require(font in 0..3 && size in 16f..48f && line in 1.15f..1.9f && theme in 0..11)
         require(speed in .1f..5f && voice.matches(Regex("[a-zA-Z0-9_-]{0,72}")))
     }
 }

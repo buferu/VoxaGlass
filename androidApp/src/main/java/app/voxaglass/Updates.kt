@@ -107,8 +107,10 @@ class ReleaseCheck(ctx: Context) {
                 prefs.edit().putLong("last", System.currentTimeMillis()).apply()
                 status = if (result == null) 1 else 2
                 if (manual || result?.tag != prefs.getString("dismissed", null)) update = result
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                android.util.Log.w("VoxaGlass", e.javaClass.simpleName)
                 status = -1
             } finally { checking = false }
         }

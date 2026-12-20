@@ -51,8 +51,8 @@ fun Studio.Words(c: Cell, i: Int, b: Book? = book, small: Boolean = false) {
         if (begin.top == end.top) Rect(min(begin.left, end.left), begin.top, max(begin.right, end.right), end.bottom)
         else null
     } else null
-    val bounds by animateRectAsState(box ?: Rect.Zero, if (box == null) snap() else spring(.90f, 600f), label = "word")
-    val sp = if (small) 18 else size
+    val bounds by animateRectAsState(box ?: Rect.Zero, if (box == null || reduced) snap() else spring(.90f, 600f), label = "word")
+    val sp = if (small) 18f else size
     val text = buildAnnotatedString {
         append(c.text)
         val query = cellQuery.trim()
@@ -121,7 +121,7 @@ fun Studio.Prompter() {
         if (active?.id == b.id && word >= 0) {
             val item = state.layoutInfo.visibleItemsInfo.find { it.index == index }
             if (item == null || item.offset > state.layoutInfo.viewportEndOffset * .65f || item.offset < -50) {
-                state.animateScrollToItem(index)
+                if (reduced) state.scrollToItem(index) else state.animateScrollToItem(index)
             }
         }
     }
@@ -180,7 +180,7 @@ fun Studio.Prompter() {
                         if (e.changes.count { it.pressed } >= 2) {
                             two = true
                             zoom *= e.calculateZoom()
-                            this@Prompter.size = (original * zoom).roundToInt().coerceIn(16, 48)
+                            this@Prompter.size = (original * zoom).coerceIn(16f, 48f)
                             e.changes.forEach { it.consume() }
                         }
                     } while (e.changes.any { it.pressed })
@@ -259,9 +259,9 @@ fun Studio.Prompter() {
 
 @Composable
 fun Studio.PlayButton(diameter: Int = 58) {
-    val title = if (loading) t("Stop", "Остановить") else if (playing) t("Pause", "Пауза") else t("Play", "Читать")
+    val title = if (loading) t("Preparing", "Подготовка") else if (playing) t("Pause", "Пауза") else t("Play", "Читать")
     Box(Modifier.size(max(48, diameter).dp).clip(CircleShape).background(colors.accent)
-        .clickable(role = Role.Button) { toggle() }.semantics { contentDescription = title }, Alignment.Center) {
+        .clickable(enabled = !loading, role = Role.Button) { toggle() }.semantics { contentDescription = title }, Alignment.Center) {
         if (loading) CircularProgressIndicator(Modifier.size(26.dp), color = colors.onAccent, strokeWidth = 2.dp)
         else IconArt(if (playing && active?.id == book?.id) Glyph.Pause else Glyph.Play, colors.onAccent, diameter / 2)
     }

@@ -60,9 +60,9 @@ fun Studio.LibraryScreen() {
     val trash = t("Trash", "Корзина")
     val archive = t("Archive", "Архив")
     val pinned = t("Pinned", "Закреплённые")
-    val list = books.filter { b ->
-        val match = search.isBlank() || listOf(b.title, b.tags, b.folder).any { it.contains(search, true) } || b.id in matches
-        match && when (activeFilter) {
+    val list = organizer.sorted(books.filter { b ->
+        val match = search.isBlank() || listOf(b.title, b.tags, b.folder).any { it.searches(search) } || b.id in matches
+        match && organizer.matches("book:${b.id}") && when (activeFilter) {
             trash -> b.deleted > 0
             archive -> b.archived && b.deleted == 0L
             else -> b.deleted == 0L && !b.archived && when (activeFilter) {
@@ -71,7 +71,7 @@ fun Studio.LibraryScreen() {
                 else -> b.folder == activeFilter
             }
         }
-    }
+    })
     Column(Modifier.fillMaxSize()) {
         if (bookSelection.isEmpty()) {
             Header(s(R.string.notebooks), Glyph.Add, t("Add or import", "Добавить или импортировать")) { sheet = Sheet.Folder }
@@ -87,7 +87,13 @@ fun Studio.LibraryScreen() {
         if (books.isEmpty()) { EmptyLibrary(); return@Column }
         if (bookSelection.isEmpty()) {
         Field(search, t("Search notebooks and text", "Найти блокнот или фразу"), search = true, change = ::query)
-        Spacer(Modifier.height(12.dp))
+        OrderBar("book", listOf(t("Last modified","Изменены"), t("Last played","Прослушаны"), t("Created","Созданы"),
+            t("Title","Название"), t("Duration","Длительность"), t("Words","Слова"), t("Cells","Ячейки"),
+            t("Progress","Прогресс"), t("Manual","Вручную")), organizer.bookOrder, organizer.reverse) { i, reverse ->
+            organizer.bookOrder = i
+            organizer.reverse = reverse
+            organizer.save()
+        }
         Strip {
             (listOf("", pinned) + books.map { it.folder }.filter { it.isNotBlank() }.distinct() + archive).forEach { label ->
                 Pill(label.ifEmpty { t("All", "Все") }, activeFilter == label, compact = true) { activeFilter = label }
@@ -119,11 +125,26 @@ fun Studio.LibraryScreen() {
                                 Box(Modifier.size(9.dp).background(if (b.pinned) colors.speaking else colors.accent, CircleShape))
                                 Spacer(Modifier.width(10.dp))
                                 Txt(b.title, 20, bold = true, mod = Modifier.weight(1f), lines = 2)
-                                if (b.deleted > 0) Txt(t("Restore", "Вернуть"), 14, colors.accent, true)
+                                if (b.deleted > 0) {
+                                    Tool(Glyph.Trash, t("Delete forever","Удалить навсегда"), colors.danger) { purge(b) }
+                                    Txt(t("Restore", "Вернуть"), 14, colors.accent, true)
+                                }
                                 else {
+                                    if (bookSelection.isEmpty()) TagButton("book:${b.id}")
                                     if (bookSelection.isEmpty()) Tool(Glyph.Pin, pinned, if (b.pinned) colors.accent else colors.sub) { save(b.copy(pinned = !b.pinned)) }
                                     Tool(if (b.id in bookSelection) Glyph.Tick else Glyph.Select,
                                         t("Select notebook ", "Выбрать блокнот ") + b.title, colors.accent) { mark() }
+                                }
+                            }
+                            if (organizer.bookOrder == 8) Strip {
+                                listOf(-1, 1).forEach { step ->
+                                    Pill(if (step < 0) "↑" else "↓") {
+                                        val order = organizer.sorted(books).map { it.id }.toMutableList()
+                                        val position = order.indexOf(b.id)
+                                        order.removeAt(position)
+                                        order.add((position + if (organizer.reverse) -step else step).coerceIn(0, order.size), b.id)
+                                        organizer.save(organizer.data.copy(order = order))
+                                    }
                                 }
                             }
                             val excerpt = b.cells.firstOrNull { it.text.contains(search, true) || it.heading.contains(search, true) } ?: b.cells.firstOrNull()
@@ -175,6 +196,25 @@ fun Studio.CatalogScreen() {
     var q by rememberSaveable { mutableStateOf("") }
     val books = remember(ru) { templates(ru) }
     val options = filteredVoices(q, installedOnly = false)
+    var order by rememberSaveable { mutableIntStateOf(0) }
+    var reverse by rememberSaveable { mutableStateOf(false) }
+    val local = books.filter { it.title.searches(q) && organizer.matches("script:${it.title}") }
+    val templates = when (order) {
+        1 -> local.sortedBy { it.title }
+        2 -> local.sortedBy { it.duration }
+        3 -> local.sortedBy { it.cells.size }
+        else -> local
+    }.let { if (reverse) it.reversed() else it }
+    val found = catalog.filter { scripts && !it.pack && (t(it.name, it.ru) + " " + it.category).searches(q) &&
+        organizer.matches("script:${it.url}") }
+    val remoteTexts = when (order) {
+        1 -> found.sortedBy { t(it.name, it.ru) }
+        2 -> found.sortedBy { it.duration }
+        3 -> found.sortedBy { it.count }
+        4 -> found.sortedBy { it.category }
+        5 -> found.sortedBy { it.language }
+        else -> found.sortedByDescending { it.modified }
+    }.let { if (reverse) it.reversed() else it }
     Column {
         Header(s(R.string.catalog), Glyph.Add, t("Sources", "Источники")) { sheet = Sheet.Source }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -183,7 +223,8 @@ fun Studio.CatalogScreen() {
         }
         Spacer(Modifier.height(12.dp))
         Field(q, s(R.string.search), search = true) { q = it }
-        if (!scripts) VoiceTools(options.size)
+        if (!scripts) VoiceTools(options.size) else OrderBar("script", listOf(t("Newest","Новые"), t("Title","Название"),
+            t("Duration","Длительность"), t("Cells","Ячейки"), t("Category","Категория"), t("Language","Язык")), order, reverse) { i, desc -> order = i; reverse = desc }
         LazyColumn(contentPadding = PaddingValues(top = 16.dp, bottom = 194.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (q.isEmpty()) item {
                 if (scripts) Txt(t("Rehearsal room", "Репетиция"), 22, bold = true)
@@ -194,22 +235,27 @@ fun Studio.CatalogScreen() {
             }
             if (!scripts) items(options, key = { it.key }) { v ->
                 VoiceRow(v, Modifier.animateItem())
-            } else items(books.filter { it.title.contains(q, true) }) { b ->
+            } else items(templates) { b ->
                 Glass(Modifier.fillMaxWidth(), action = { preview = b; sheet = Sheet.Script }) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Txt(b.title, 19, bold = true)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Txt(b.title, 19, bold = true, mod = Modifier.weight(1f))
+                            TagButton("script:${b.title}")
+                        }
                         Txt(b.cells.firstOrNull()?.text ?: t("Empty notebook", "Пустой блокнот"), 15, colors.sub, lines = 2)
                         Txt(cellCount(b.cells.size, ru) + "   ·   " + b.duration.timer(), 13, colors.accent, true)
                     }
                 }
             }
-            val external = catalog.filter { scripts && !it.pack && t(it.name, it.ru).contains(q, true) }
-            items(external) { remote ->
-                RowAction(t(remote.name, remote.ru), if (download == remote.url) "$percent%  ·  " + t("Pause", "Пауза") else t("Get", "Скачать")) {
-                    fetch(remote)
+            items(remoteTexts) { remote ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        RowAction(t(remote.name, remote.ru), if (download == remote.url) "$percent%  ·  " + t("Pause", "Пауза") else t("Get", "Скачать")) { fetch(remote) }
+                    }
+                    TagButton("script:${remote.url}")
                 }
             }
-            if ((if (scripts) books.none { it.title.contains(q, true) } else options.isEmpty()) && external.isEmpty()) item { Txt(t("No matches", "Ничего не найдено"), color = colors.sub) }
+            if ((if (scripts) templates.isEmpty() else options.isEmpty()) && remoteTexts.isEmpty()) item { Txt(t("No matches", "Ничего не найдено"), color = colors.sub) }
         }
     }
 }
@@ -220,7 +266,7 @@ fun Studio.Preferences() {
     val scope = rememberCoroutineScope()
     val on = t("On", "Вкл.")
     val off = t("Off", "Выкл.")
-    fun matches(tags: String) = q.trim().split(" ").all { tags.contains(it, true) }
+    fun matches(tags: String) = tags.searches(q)
     Column {
         Header(s(R.string.settings), Glyph.Tune, t("Themes", "Темы")) { sheet = Sheet.Themes }
         Field(q, s(R.string.search), search = true) { q = it }
@@ -267,13 +313,14 @@ fun Studio.Preferences() {
                     style = TextStyle(textDirection = TextDirection.Content),
                     color = colors.ink, lineHeight = (size * line).sp)
                 Txt(t("Size", "Размер") + "   $size", color = colors.sub)
-                LiquidSlider(size.toFloat(), { size = it.roundToInt() }, valueRange = 16f..48f, whole = true, onValueChangeFinished = ::persist)
+                PrecisionSettingControl(size, { size = it }, valueRange = 16f..48f, default = 24f, onValueChangeFinished = ::persist)
                 Txt(t("Line spacing", "Межстрочный интервал") + "   " + line.rate(), color = colors.sub)
-                LiquidSlider(line, { line = it }, valueRange = 1.15f..1.9f, onValueChangeFinished = ::persist)
+                PrecisionSettingControl(line, { line = it }, valueRange = 1.15f..1.9f, default = 1.4f, onValueChangeFinished = ::persist)
             }
             if (matches("микронаушник пульт повтор micro earpiece repeat shadow remote")) RowAction(t("Micro-earpiece", "Микронаушник"), icon = Glyph.Wave) { sheet = Sheet.Rehearse }
             if (matches("папка память файлы folder storage export экспорт")) FolderPicker()
             if (matches("каталог github sources источники catalog")) RowAction(t("GitHub sources", "Источники GitHub"), sources.size.toString()) { sheet = Sheet.Source }
+            AdvancedSettings(q)
             if (matches("память кэш cache storage")) RowAction(t("Clear audio cache", "Очистить кэш звука"), icon = Glyph.Trash) {
                 if (exporting == -1) scope.launch { stop(); speech.clear(); message = t("Cache cleared", "Кэш очищен") }
             }
