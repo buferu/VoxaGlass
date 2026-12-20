@@ -96,6 +96,19 @@ class StudioTest {
                 }
                 capture("notebooks") { stage = 4 }
                 capture("cells") { tab = 1 }
+                capture("symbols") {
+                    globalPanel = false
+                    symbolsOpen = true
+                }
+                capture("character") {
+                    symbolsOpen = false
+                    editingVoice = collection.first()
+                }
+                capture("folders") {
+                    editingVoice = null
+                    foldersOpen = true
+                }
+                scenario.onActivity { vm.foldersOpen = false }
                 capture("selection") { selection = sample.cells.take(2).map { it.id }.toSet() }
                 capture("text") {
                     selection = emptySet()

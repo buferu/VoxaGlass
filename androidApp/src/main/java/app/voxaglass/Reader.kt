@@ -161,7 +161,13 @@ fun Studio.Prompter() {
         } else if (!zen && !playing) {
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tool(Glyph.Back, s(R.string.notebooks)) { tab = 0 }
+                Portrait(currentVoice(b), 32, Modifier.clip(CircleShape).clickable { openVoices(false) })
+                Spacer(Modifier.width(8.dp))
                 Txt(b.title, 19, bold = true, mod = Modifier.weight(1f).clickable { sheet = Sheet.Details }, lines = 1)
+                Pill("*?", compact = true, mod = Modifier.semantics { contentDescription = t("Symbols", "Знаки") }) {
+                    globalPanel = false
+                    symbolsOpen = true
+                }
                 if (b.cells.isNotEmpty()) Tool(Glyph.Send, t("Export", "Экспорт"), colors.accent) { sheet = Sheet.Export }
                 Tool(Glyph.More, t("Tools", "Инструменты")) { sheet = Sheet.Tools }
             }

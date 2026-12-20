@@ -48,6 +48,16 @@ enum class Sheet {
 @Stable
 class Studio(val app: Application) : AndroidViewModel(app) {
     val organizer = Organizer(app)
+    var symbolsOpen by mutableStateOf(false)
+    var globalPanel by mutableStateOf(false)
+    var selectedFolder by mutableStateOf("")
+    var foldersOpen by mutableStateOf(false)
+    var editingVoice by mutableStateOf<Voice?>(null)
+    fun syncDelivery() {
+        speech.globalSymbols = organizer.data.globalSymbols
+        speech.deliveries = organizer.data.characters.mapValues { it.value.delivery }
+        if (active?.id == book?.id) restartIfActive()
+    }
     val releases = ReleaseCheck(app)
     fun checkUpdates(manual: Boolean = false) = releases.check(viewModelScope, manual)
     private val store = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
@@ -139,6 +149,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         } else {
             b.copy(
                 snapshot = "",
+                symbols = null,
+                cast = emptyMap(),
                 voice = "",
                 speed = 1f,
                 cells = b.cells.map { it.copy(voice = "", speed = 1f, pause = 350, before = 0, pitch = 0f, gain = 0f, pan = 0f) },
@@ -203,6 +215,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         ),
     )
     val speech = Speech(app).also {
+        it.globalSymbols = organizer.data.globalSymbols
+        it.deliveries = organizer.data.characters.mapValues { row -> row.value.delivery }
         it.pace = pace
         it.sound = sound
         it.headings = speakHeadings
@@ -252,7 +266,12 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     private val clips = mutableListOf<Clip>()
 
     fun t(en: String, rus: String) = if (ru) rus else en
-    fun label(v: Voice) = t(v.en, v.ru)
+    fun boundCard(key: String): CharacterCard? {
+        val state = organizer.data
+        return state.folders.find { it.id == state.bindings[currentId] }?.cards?.get(key)
+    }
+    fun label(v: Voice) = organizer.data.characters[v.key]?.alias.orEmpty().ifBlank { t(v.en, v.ru) }
+    fun playerName(v: Voice) = boundCard(v.key)?.alias.orEmpty().ifBlank { label(v) }
     fun fail(e: Throwable) {
         if (e is CancellationException) throw e
         android.util.Log.w("VoxaGlass", e.javaClass.simpleName + " " + e.stackTrace.firstOrNull())
@@ -402,7 +421,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     fun restartIfActive() {
         val b = active ?: return
         val paused = if (loading) preparingPaused else player?.playWhenReady != true
-        if (word >= 0) play(b, index, word.coerceAtLeast(0), singleCell, paused)
+        if (word >= 0) play(book?.takeIf { it.id == b.id } ?: b, index, word.coerceAtLeast(0), singleCell, paused)
     }
 
     private fun undoState(section: Int): () -> Unit {
@@ -429,6 +448,12 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         val savedHaptic = haptic
         val updates = releases.enabled
         val savedFilters = filters
+        val savedSymbols = organizer.data.globalSymbols
+        val previousFormat = format
+        val previousVideo = video
+        val previousLoop = loop
+        val previousMirror = mirror
+        val previousZen = zen
         return {
             if (section == -1) {
                 lang = savedLanguage
@@ -442,10 +467,24 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 haptic = savedHaptic
                 releases.configure(updates)
                 filters = savedFilters
+                organizer.save(organizer.data.copy(globalSymbols = savedSymbols))
+                syncDelivery()
+                format = previousFormat
+                video = previousVideo
+                loop = previousLoop
+                mirror = previousMirror
+                zen = previousZen
             }
-            if (section == -1 || section == 2 || section == 3) applySound(audio)
+            if (section == -1 || section == 2) applySound(audio)
+            if (section == 3) applySound(sound.copy(clarity = audio.clarity))
             if (section == 2) changeSpeed(savedSpeed)
-            if (section in listOf(-1, 0, 1, 3, 6)) pacing(timing)
+            when (section) {
+                -1 -> pacing(timing)
+                0 -> pacing(pace.copy(gaps = timing.gaps, scale = timing.scale, repeatMs = timing.repeatMs))
+                1 -> pacing(pace.copy(numbers = timing.numbers))
+                3 -> pacing(pace.copy(shadow = timing.shadow, words = timing.words, wait = timing.wait, clauses = timing.clauses, repeatMs = timing.repeatMs))
+                6 -> pacing(pace.copy(ear = timing.ear, mono = timing.mono))
+            }
             if (section == -1 || section == 4) {
                 theme = savedTheme
                 optics = savedLens
@@ -513,6 +552,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         timer(0)
         transfer?.cancel()
         prefs.edit().clear().apply()
+        organizer.save(organizer.data.copy(globalSymbols = SymbolProfile()))
+        selectedFolder = ""
+        syncDelivery()
         releases.reset()
         lang = system
         voice = if (ru) voices[0].key else voices[1].key
@@ -537,7 +579,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         format = Format.WAV
         targetFolder = null
         sources = emptyList()
-        catalog = emptyList()
+        catalog = catalog.filter { it.source == INDEX_URL }
         viewModelScope.launch { setProfiles(loadProfiles()) }
         activeFilter = ""
         query("")
@@ -587,7 +629,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                         library.await().purge(b.id)
                     }
                     books = books.filterNot { it.id == b.id }
-                    organizer.save(organizer.data.copy(links = organizer.data.links.filterKeys { it != "book:${b.id}" && !it.startsWith("cell:${b.id}:") }))
+                    organizer.save(organizer.data.copy(bindings = organizer.data.bindings - b.id, links = organizer.data.links.filterKeys { it != "book:${b.id}" && !it.startsWith("cell:${b.id}:") }))
                     query(search)
                 }.onFailure(::fail)
             }
@@ -734,8 +776,12 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         if (v != null) voice = v.key
         persist()
         if (b != null) {
-            val next = b.withReadingVoice(voice, at, fromPlayer || resume || paused)
+            val chosen = b.withReadingVoice(voice, at, fromPlayer || resume || paused)
+            val custom = folderCard(voice)
+            val next = if (v == null) chosen else chosen.copy(cast = if (custom != null) b.cast + (voice to custom.delivery) else b.cast - voice)
             if (next != b) save(next)
+            val state = organizer.data
+            organizer.save(state.copy(bindings = if (custom != null) state.bindings + (b.id to selectedFolder) else state.bindings - b.id))
             index = at.coerceIn(0, b.cells.lastIndex.coerceAtLeast(0))
             if (resume || paused) play(next, index, start, single = singleCell, startPaused = paused)
         }
@@ -1009,13 +1055,19 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         exporting = 0
         val config = settings(b)
         val audio = includeCache
+        val usedKeys = (b.cells.map { it.voice } + b.voice + voice + voices.map { it.key }).filter { it.isNotBlank() }.distinct()
+        val resolved = usedKeys.associateWith { key ->
+            val delivery = b.cast[key] ?: speech.deliveries[key] ?: Delivery()
+            delivery.copy(symbols = delivery.symbols ?: speech.globalSymbols)
+        }
+        val portable = b.copy(cast = b.cast + resolved)
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
                     val tmp = File.createTempFile("vox", "." + type.name.lowercase(), app.cacheDir)
                     try {
                         if (type == Format.ASUF) {
-                            writeProject(tmp, b, config, audio)
+                            writeProject(tmp, portable, config, audio)
                         } else {
                             renderFile(tmp, type, b, speech, voice, auto, video) { exporting = it }
                         }

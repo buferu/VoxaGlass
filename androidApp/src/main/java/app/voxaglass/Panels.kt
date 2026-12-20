@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.*
 import app.voxaglass.core.*
 import kotlinx.coroutines.*
 import java.text.DateFormat
-import java.util.Locale
 import kotlin.math.*
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -47,7 +46,7 @@ fun Studio.Panel(pip: () -> Unit) {
     }
     fun close() = dismissPanel()
     val title = when (sheet) {
-        Sheet.Batch -> t("Edit selected", "Изменить выбранные") + " · " + selection.size
+        Sheet.Batch -> t("Edit cells", "Правка ячеек") + " · " + selection.size
         Sheet.New -> s(R.string.create)
         Sheet.Folder -> t("Add a notebook", "Добавить блокнот")
         Sheet.Details -> t("Notebook", "Блокнот")
@@ -224,38 +223,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                         }
                                     }
                                     Sheet.Themes -> Themes()
-                                    Sheet.Speed -> {
-                                        var rate by rememberSaveable { mutableStateOf(String.format(Locale.US, "%.2f", speed)) }
-                                        var seconds by rememberSaveable { mutableStateOf("") }
-                                        PrecisionSettingControl(
-                                            rate.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(.1f, 5f) ?: speed,
-                                            { rate = String.format(Locale.US, "%.2f", it) },
-                                            valueRange = .1f..5f,
-                                            default = 1f,
-                                        )
-                                        Field(rate, "0.10 – 5.00", numeric = true) { rate = it.replace(',', '.') }
-                                        Strip {
-                                            listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach {
-                                                Pill(it.rate(), rate.toFloatOrNull() == it) { rate = it.toString() }
-                                            }
-                                        }
-                                        if (b != null) {
-                                            Txt(t("Target duration in seconds", "Желаемая длительность в секундах"), 14, colors.sub)
-                                            Field(seconds, "58", numeric = true) {
-                                                seconds = it
-                                                it.toIntOrNull()?.takeIf { n -> n > 0 }?.let { n -> rate = b.pace(n).toString() }
-                                            }
-                                        }
-                                        Action(t("Apply", "Применить")) {
-                                            val v = rate.toFloatOrNull()
-                                            if (v == null || v !in .1f..5f) {
-                                                message = "0.10 – 5.00"
-                                            } else {
-                                                changeSpeed(v)
-                                                close()
-                                            }
-                                        }
-                                    }
+                                    Sheet.Speed -> SpeedPanel(b)
                                     Sheet.Player -> if (b != null) FullPlayer(b)
                                     Sheet.Sound -> SoundEditor()
                                     Sheet.Rehearse -> RehearsalPanel()
@@ -526,7 +494,7 @@ fun Studio.FullPlayer(b: Book) {
             }
             key(v?.key) { Portrait(v, 114, Modifier.arrive(8).scale(scale).clickable { openVoices(true) }) }
         }
-        Txt(v?.let(::label).orEmpty(), 15, colors.accent, true, Modifier.clickable { openVoices(true) }.padding(horizontal = 16.dp, vertical = 13.dp))
+        Txt(v?.let(::playerName).orEmpty(), 15, colors.accent, true, Modifier.clickable { openVoices(true) }.padding(horizontal = 16.dp, vertical = 13.dp))
         if (readingHeading) Txt(current.heading, 18, colors.speaking, true) else Words(current, index, b, true)
         val max = duration.takeIf { active?.id == b.id && it > 0 } ?: b.duration
         PrecisionSettingControl(

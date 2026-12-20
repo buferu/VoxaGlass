@@ -65,6 +65,46 @@ class LiveTest {
         compose.runOnIdle { vm.stop() }
     }
 
+    @Test fun symbolControlsAndCastStorage() {
+        val vm = ViewModelProvider(compose.activity)[Studio::class.java]
+        compose.waitUntil(45000) { vm.loaded }
+        val b = Book("Markup", listOf(Cell("**Ready**?")), voice = "en_US-ljspeech")
+        compose.runOnIdle {
+            vm.books = listOf(b)
+            vm.stage = 4
+            vm.lang = "en"
+            vm.open(b)
+            vm.globalPanel = false
+            vm.symbolsOpen = true
+        }
+        compose.waitUntil(15000) { compose.onAllNodesWithText("Speak all").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Speak all").performClick()
+        compose.runOnIdle { assertEquals(Reading.Speak, vm.book?.symbols?.mode("?")) }
+        compose.onNodeWithText("** · 2").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(Reading.Tone, vm.book?.symbols?.mode("**"))
+            assertEquals(Reading.Speak, vm.book?.symbols?.mode("?"))
+            assertEquals(Reading.Tone, vm.organizer.data.globalSymbols.mode("?"))
+        }
+        compose.onNodeWithText("Listen").performClick()
+        compose.waitUntil(60000) { vm.time > 0 }
+        compose.runOnIdle {
+            vm.stop()
+            vm.symbolsOpen = false
+            val original = vm.organizer.data
+            val folder = CastFolder("Cast").membership(b.voice, true)
+            try {
+                vm.organizer.save(original.copy(folders = original.folders + folder))
+                assertEquals(folder, Organizer(vm.app).data.folders.last())
+                vm.selectedFolder = folder.id
+                assertEquals(b.voice, vm.castVoices(vm.collection).single().key)
+            } finally {
+                vm.selectedFolder = ""
+                vm.organizer.save(original)
+            }
+        }
+    }
+
     @Test fun languageAndCatalogFixture() {
         val values = listOf("50 000", "50 000 ₽", "1 250 000", "20.12.2026", "3,14", "15%")
         val expectedRu = listOf(

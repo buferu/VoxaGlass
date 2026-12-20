@@ -54,6 +54,8 @@ data class Book(
     val modified: Long = 0,
     val created: Long = 0,
     val snapshot: String = "",
+    val symbols: SymbolProfile? = null,
+    val cast: Map<String, Delivery> = emptyMap(),
 ) {
     val text get() = cells.joinToString("\n\n") { it.text }
     val duration get() = cells.sumOf { it.estimate(speed) }

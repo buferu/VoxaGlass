@@ -98,13 +98,20 @@ fun refreshStudio(ctx: Context): List<Voice> {
 private val inks = listOf(0xff134471, 0xff863550, 0xff28655e, 0xff623e87, 0xff963c29, 0xff344476, 0xff126482)
 
 @Composable
-fun Portrait(profile: Voice?, size: Int, modifier: Modifier = Modifier) {
+fun Portrait(profile: Voice?, size: Int, modifier: Modifier = Modifier, art: String? = null) {
+    val studio = LocalStudio.current
     val key = profile?.key.orEmpty()
     val ctx = LocalStudio.current.app
-    val digest = profile?.avatar.orEmpty()
-    val portrait by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, digest) {
+    val source = art ?: studio.boundCard(key)?.art ?: studio.organizer.data.characters[key]?.art.orEmpty()
+    val digest = if (source.isEmpty()) profile?.avatar.orEmpty() else ""
+    val portrait by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, digest, key, source) {
+        value = null
+        val local = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            loadPortrait(ctx, source.ifBlank { key }, size)
+        }
+        value = local
         if (checksum.matches(digest)) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val remote = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
                     val file = ctx.cacheDir.resolve("$digest.png")
                     val bytes = if (file.exists() && file.length() < 256000) {
@@ -119,9 +126,10 @@ fun Portrait(profile: Voice?, size: Int, modifier: Modifier = Modifier) {
                     }
                     check(bytes.sha256() == digest)
                     if (!file.exists()) file.writeBytes(bytes)
-                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, portraitOptions(size))?.asImageBitmap()
                 }.getOrNull()
             }
+            if (remote != null) value = remote
         }
     }
     portrait?.let {

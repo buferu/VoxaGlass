@@ -26,8 +26,8 @@ fun Studio.AdvancedSettings(query: String) {
     )
     val keywords = listOf(
         pauses.joinToString(" ") + " pause scale множитель повтор", "дата процент date percent",
-        "pitch gain эквалайзер DSP", "повтор пульт trigger", "тема theme", "motion движение", "mono канал",
-        "SAF папка folder", "источники обновления updates", "текст preview", "шрифт font",
+        "pitch gain эквалайзер DSP", "повтор пульт trigger micro earpiece remote", "тема theme", "motion движение", "mono канал",
+        "SAF папка folder файлы storage export экспорт", "источники обновления updates", "текст preview", "шрифт font",
     )
     sections.forEachIndexed { index, label ->
         if (!(label + " " + keywords[index]).searches(query)) return@forEachIndexed

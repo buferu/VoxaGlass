@@ -385,6 +385,12 @@ fun Studio.Preferences() {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
                     if (matches("язык language locale")) RowAction(s(R.string.language), languages.getValue(lang)) { sheet = Sheet.Language }
                     if (matches("тема цвет theme color glass стекло")) RowAction(s(R.string.theme), t("Choose", "Выбрать")) { sheet = Sheet.Themes }
+                    if (matches("знаки символы интонация произношение symbols pronunciation intonation")) {
+                        RowAction(t("Symbols & intonation", "Знаки и интонация"), icon = Glyph.Wave) {
+                            globalPanel = true
+                            symbolsOpen = true
+                        }
+                    }
                     if (matches("голос речь voice speech")) RowAction(t("Voice", "Голос"), voicesList.find { it.key == voice }?.let(::label).orEmpty()) { openVoices(false) }
                     if (matches("automatic language язык автоматически речь авто")) {
                         RowAction(t("Detect RU / EN", "Определять русский и английский"), if (auto) on else off) {
@@ -450,9 +456,6 @@ fun Studio.Preferences() {
                 Txt(t("Line spacing", "Межстрочный интервал") + "   " + line.rate(), color = colors.sub)
                 PrecisionSettingControl(line, { line = it }, valueRange = 1.15f..1.9f, default = 1.4f, onValueChangeFinished = ::persist)
             }
-            if (matches("микронаушник пульт повтор micro earpiece repeat shadow remote")) RowAction(t("Micro-earpiece", "Микронаушник"), icon = Glyph.Wave) { sheet = Sheet.Rehearse }
-            if (matches("папка память файлы folder storage export экспорт")) FolderPicker()
-            if (matches("каталог github sources источники catalog")) RowAction(t("GitHub sources", "Источники GitHub"), sources.size.toString()) { sheet = Sheet.Source }
             AdvancedSettings(q)
             if (matches("память кэш cache storage")) {
                 RowAction(t("Clear audio cache", "Очистить кэш звука"), icon = Glyph.Trash) {

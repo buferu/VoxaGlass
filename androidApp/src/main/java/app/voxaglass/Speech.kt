@@ -80,7 +80,11 @@ fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false, headin
     for (i in start..if (single) start else cells.lastIndex) {
         val c = cells[i]
         val words = c.words
-        if (c.muted || words.isEmpty()) continue
+        if (c.muted) continue
+        if (words.isEmpty()) {
+            if (c.text.isNotBlank()) add(Segment(i, 0, 0, c.text, pace.scaled(c.before), pace.scaled(c.pause)))
+            continue
+        }
         var j = if (i == start) word.coerceIn(words.indices) else 0
         val lead = pace.scaled(c.before + pace.gaps[6])
         val intro = headings && j == 0 && tokenize(c.heading).isNotEmpty()
@@ -106,7 +110,7 @@ fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false, headin
                 end++
             }
             val until = words.getOrNull(end)?.start ?: c.text.length
-            val text = c.text.substring(words[j].start, until).trim()
+            val text = c.text.substring(if (j == 0) 0 else words[j].start, until).trim()
             val tail = pace.gap(c.text.substring(words[end - 1].end, until))
             val rest = pace.gaps.getOrNull(tail) ?: 0
             val post = pace.scaled(rest + if (end == words.size) c.pause + pace.gaps[7] else 0)
@@ -120,6 +124,10 @@ fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false, headin
 fun ByteArray.sha256() = MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
 
 class Speech(private val context: Context) {
+    @Volatile var globalSymbols = SymbolProfile()
+
+    @Volatile var deliveries: Map<String, Delivery> = emptyMap()
+
     @Volatile var pace = Pacing()
 
     @Volatile var headings = false
@@ -186,29 +194,34 @@ class Speech(private val context: Context) {
         lock.withLock {
             val cell = book.cells[part.cell]
             val key = cell.voice.ifEmpty { voiceFor(part.text, book.voice.ifEmpty { default }, auto) }
-            val line = spokenText(if (pace.numbers) normalize(part.text, key.startsWith("ru")) else part.text, book.rules)
+            val delivery = book.cast[key] ?: deliveries[key] ?: Delivery()
+            val rules = book.symbols ?: delivery.symbols ?: globalSymbols
+            val direction = direct(part.text, rules, key.startsWith("ru"), pace.numbers, book.rules)
+            val line = direction.text
             val dsp = sound
             val profile = profiles.firstOrNull { it.key == key }
-            val sig = listOf(key, profile, line, part, cell.speed, cell.pitch, cell.gain, speed, dsp).toString().toByteArray().sha256()
+            val sig = listOf(key, profile, direction, delivery, part, cell.speed, cell.pitch, cell.gain, speed, dsp).toString().toByteArray().sha256()
             clips[sig]?.takeIf { it.file.isFile }?.let {
                 renderedVoice = key
                 return@withLock it
             }
             val tts = model(profile?.model ?: key)
             val started = System.nanoTime()
-            val factor = (cell.speed * speed * (profile?.tempo ?: 1f)).coerceIn(.1f, 5f)
+            val factor = (cell.speed * speed * delivery.speed * (profile?.tempo ?: 1f)).coerceIn(.1f, 5f)
             val neural = factor.coerceIn(.65f, 1.65f)
             val sid = profile?.speaker ?: 0
-            val result = tts.generate(line, sid, neural)
-            check(result.samples.isNotEmpty() && result.sampleRate > 0)
+            val result = if (line.any(Char::isLetterOrDigit)) tts.generate(line, sid, neural) else null
+            check(result == null || result.samples.isNotEmpty() && result.sampleRate > 0)
             currentCoroutineContext().ensureActive()
-            val tuned = cell.copy(pitch = (cell.pitch + (profile?.pitch ?: 0f)).coerceIn(-12f, 12f))
-            val samples = process(result.samples, result.sampleRate, factor / neural, tuned)
+            val tuned = cell.copy(pitch = (cell.pitch + delivery.pitch + (profile?.pitch ?: 0f)).coerceIn(-12f, 12f))
+            val samples = if (result == null) FloatArray(RATE / 20) else process(result.samples, result.sampleRate, factor / neural, tuned)
+            val cues = align(tokenize(part.text), samples, RATE)
+            shape(samples, cues, direction.stress, delivery.expression)
             dsp.apply(samples)
             rtf = (System.nanoTime() - started) * RATE / 1e9 / samples.size
             val head = (part.pre * RATE.toLong() / 1000).toInt()
             val total = head + samples.size + (part.post * RATE.toLong() / 1000).toInt()
-            val timed = align(tokenize(part.text), samples, RATE).map {
+            val timed = cues.map {
                 it.copy(index = it.index + part.from, ms = it.ms + part.pre, end = it.end + part.pre)
             }
             cache.mkdirs()

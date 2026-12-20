@@ -5,6 +5,34 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
+import app.voxaglass.core.Book
+
+@Composable
+fun Studio.SpeedPanel(notebook: Book?) {
+    var rate by rememberSaveable { mutableFloatStateOf(speed) }
+    var target by rememberSaveable { mutableStateOf(false) }
+    PrecisionSettingControl(rate, { rate = it }, valueRange = .1f..5f, default = 1f, suffix = "×")
+    Strip {
+        listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { multiplier ->
+            Pill(multiplier.rate(), rate == multiplier) { rate = multiplier }
+        }
+    }
+    if (notebook != null) {
+        val duration = (notebook.copy(speed = rate).duration / 1000f).coerceIn(1f, 86400f)
+        RowAction(t("Target duration", "Длительность"), duration.toInt().toString() + t(" s", " с"), Glyph.Edit) {
+            target = true
+        }
+        if (target) {
+            NumberEntry(duration.toInt().toFloat(), 1f..86400f, true, { target = false }) {
+                rate = notebook.pace(it.toInt())
+            }
+        }
+    }
+    Action(t("Apply", "Применить")) {
+        changeSpeed(rate)
+        dismissPanel()
+    }
+}
 
 @Composable
 fun Studio.NumberEntry(

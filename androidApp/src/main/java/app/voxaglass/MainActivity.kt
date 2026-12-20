@@ -134,6 +134,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 vm.ConfirmDialog()
+                                if (vm.symbolsOpen) vm.SymbolPanel()
+                                if (vm.foldersOpen) vm.Folders()
+                                vm.editingVoice?.let { vm.CharacterEditor(it) }
                                 vm.TagsDialog()
                                 if (vm.incoming != null) {
                                     vm.ProjectImport()

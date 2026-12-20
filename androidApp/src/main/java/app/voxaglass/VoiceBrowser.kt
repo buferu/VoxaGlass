@@ -119,7 +119,12 @@ data class VoiceFilters(
 }
 
 fun Studio.filteredVoices(query: String, installedOnly: Boolean): List<Voice> {
-    val rows = (if (installedOnly) voicesList else collection).filter { filters.accepts(it, hasVoice(it), query) && organizer.matches("voice:${it.key}") }
+    val rows = castVoices(if (installedOnly) voicesList else collection).filter {
+        val info = card(it.key)
+        filters.accepts(it, hasVoice(it), "") &&
+            organizer.matches("voice:${it.key}") &&
+            "${it.en} ${it.ru} ${it.key} ${it.category} ${info.alias} ${info.notes}".searches(query)
+    }
     return when (filters.order) {
         1 -> rows.sortedBy { label(it).lowercase() }
         2 -> rows.sortedByDescending { label(it).lowercase() }
@@ -138,6 +143,7 @@ fun Studio.filteredVoices(query: String, installedOnly: Boolean): List<Voice> {
 
 @Composable
 fun Studio.VoiceTools(count: Int, installedOnly: Boolean = false) {
+    CastStrip()
     DisposableEffect(Unit) {
         onDispose {
             audition.stop()
@@ -241,10 +247,10 @@ fun Studio.VoiceRow(v: Voice, modifier: Modifier = Modifier, picker: Boolean = f
         },
     ) {
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Portrait(v, 46)
+            Portrait(v, 46, art = card(v.key).art)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Txt(label(v), 17, bold = true)
+                Txt(castName(v), 17, bold = true, lines = 1)
                 Txt(
                     v.langCode.uppercase() + " · " + when {
                         listening && audition.buffering -> t("Loading…", "Загрузка…")
@@ -256,7 +262,7 @@ fun Studio.VoiceRow(v: Voice, modifier: Modifier = Modifier, picker: Boolean = f
                     colors.sub,
                 )
             }
-            TagButton("voice:${v.key}")
+            Tool(Glyph.Edit, t("Edit ", "Изменить ") + castName(v)) { editingVoice = v }
             Tool(if (listening) Glyph.Pause else Glyph.Play, t("Preview ", "Прослушать ") + label(v), colors.accent) { listen(v) }
             if (fetching && percent == 100) {
                 IconArt(Glyph.Wave, colors.accent, 20)

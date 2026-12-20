@@ -19,6 +19,10 @@ data class Label(val name: String, val hue: Int = 0, val icon: Int = 0, val id: 
 
 @Serializable
 data class Organization(
+    val bindings: Map<String, String> = emptyMap(),
+    val folders: List<CastFolder> = emptyList(),
+    val characters: Map<String, CharacterCard> = emptyMap(),
+    val globalSymbols: SymbolProfile = SymbolProfile(),
     val labels: List<Label> = emptyList(),
     val links: Map<String, Set<String>> = emptyMap(),
     val favorites: Set<String> = emptySet(),

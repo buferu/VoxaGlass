@@ -380,6 +380,7 @@ fun PrecisionSettingControl(
     offset: Int = 0,
     default: Float = 0f,
     even: Boolean = false,
+    suffix: String = "",
 ) {
     val c = colors
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -418,7 +419,7 @@ fun PrecisionSettingControl(
             var editing by remember { mutableStateOf(false) }
             val vm = LocalStudio.current
             val shown = if (whole) (value.toInt() + offset).toString() else (kotlin.math.round(value * 100f) / 100f).toString()
-            Pill(shown, compact = true, mod = Modifier.semantics { contentDescription = shown }) { if (enabled) editing = true }
+            Pill(shown + suffix, compact = true, mod = Modifier.semantics { contentDescription = shown + suffix }) { if (enabled) editing = true }
             if (editing) {
                 vm.NumberEntry(
                     value + offset,
