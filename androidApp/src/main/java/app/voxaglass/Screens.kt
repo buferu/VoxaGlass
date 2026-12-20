@@ -1,6 +1,5 @@
 package app.voxaglass
 
-import androidx.activity.compose.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*

@@ -1,6 +1,17 @@
 package app.voxaglass
 
-import de.sciss.jump3r.mp3.*
+import de.sciss.jump3r.mp3.BitStream
+import de.sciss.jump3r.mp3.GainAnalysis
+import de.sciss.jump3r.mp3.ID3Tag
+import de.sciss.jump3r.mp3.Lame
+import de.sciss.jump3r.mp3.MPEGMode
+import de.sciss.jump3r.mp3.Presets
+import de.sciss.jump3r.mp3.Quantize
+import de.sciss.jump3r.mp3.QuantizePVT
+import de.sciss.jump3r.mp3.Reservoir
+import de.sciss.jump3r.mp3.Takehiro
+import de.sciss.jump3r.mp3.VBRTag
+import de.sciss.jump3r.mp3.Version
 import de.sciss.jump3r.mpg.Common
 import de.sciss.jump3r.mpg.Interface
 import de.sciss.jump3r.mpg.MPGLib

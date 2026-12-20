@@ -144,7 +144,7 @@ fun Studio.Milliseconds(label: String, value: Int, onValue: (Int) -> Unit) {
         { set(it.roundToInt()) },
         valueRange = 0f..60000f,
         whole = true,
-        default = if (label.endsWith("after") || label.endsWith("после")) 350f else 0f,
+        default = if (label.endsWith("after", true) || label.endsWith("после", true)) 350f else 0f,
     )
     Strip { for (ms in listOf(0, 250, 500, 1000, 2000, 5000)) Pill(ms.toString(), value == ms, compact = true) { set(ms) } }
 }

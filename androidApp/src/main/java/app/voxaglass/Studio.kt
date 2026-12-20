@@ -268,6 +268,10 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 books = withContext(store) { repo.all() }
                 if (book == null) currentId = books.firstOrNull { it.deleted == 0L && !it.archived }?.id
                 speed = book?.speed ?: 1f
+                book?.snapshot?.takeIf { it.isNotBlank() }?.let { raw ->
+                    defaults = prefs.getString("beforeNotebook", null)?.let { codec.decodeFromString<NotebookSettings>(it) }
+                    restore(codec.decodeFromString<NotebookSettings>(raw))
+                }
                 catalog = withContext(store) { (listOf(INDEX_URL) + sources).distinct().flatMap { runCatching { sourceIndex(app, it, true) }.getOrDefault(emptyList()) } }
                 setProfiles(loadProfiles())
                 loaded = true
@@ -282,6 +286,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         prefs.edit().apply {
             if (stage == 4) putString("lang", lang)
             putString("pace", codec.encodeToString(pace))
+            putString("beforeNotebook", defaults?.let { codec.encodeToString(it) })
             putString("id", currentId)
             putString("voice", voice)
             putBoolean("auto", auto)
@@ -338,6 +343,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
 
     fun open(b: Book) {
         if (b.id != currentId) {
+            book?.takeIf { it.snapshot.isNotEmpty() }?.let { save(it) }
+            shareFile = null
             disconnect()
             defaults?.let(::restore)
             defaults = null
@@ -851,64 +858,66 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 val offsets = IntArray(parts.size + 1)
                 duration = b.duration
                 var complete = false
-                launch {
-                    for ((i, part) in parts.withIndex()) {
-                        while (i > p.currentMediaItemIndex + 2) delay(300)
-                        val clip = withContext(Dispatchers.IO) {
-                            speech.render(b, part, chosen, detect).forEar(config, b.cells[part.cell].pan)
+                coroutineScope {
+                    launch {
+                        for ((i, part) in parts.withIndex()) {
+                            while (i > p.currentMediaItemIndex + 2) delay(300)
+                            val clip = withContext(Dispatchers.IO) {
+                                speech.render(b, part, chosen, detect).forEar(config, b.cells[part.cell].pan)
+                            }
+                            ensureActive()
+                            rtf = speech.rtf
+                            if (i == 0) {
+                                val id = speech.renderedVoice
+                                val d = organizer.data
+                                organizer.save(d.copy(uses = d.uses + (id to (d.uses.getOrDefault(id, 0) + 1)), benchmarks = d.benchmarks + (id to rtf)))
+                            }
+                            offsets[i + 1] = offsets[i] + clip.duration
+                            clips.add(clip)
+                            val metadata = MediaMetadata.Builder().setTitle(b.title).setArtist("VoxaGlass").build()
+                            p.addMediaItem(MediaItem.Builder().setUri(Uri.fromFile(clip.file)).setMediaMetadata(metadata).build())
+                            if (i == 0 || p.playbackState == Player.STATE_ENDED) {
+                                p.seekTo(i, 0)
+                                p.setPlaybackSpeed(speed)
+                                p.prepare()
+                                if (i == 0 && preparingPaused) p.pause() else p.play()
+                            }
+                            if (i == 0) loading = false
                         }
-                        ensureActive()
-                        rtf = speech.rtf
-                        if (i == 0) {
-                            val id = speech.renderedVoice
-                            val d = organizer.data
-                            organizer.save(d.copy(uses = d.uses + (id to (d.uses.getOrDefault(id, 0) + 1)), benchmarks = d.benchmarks + (id to rtf)))
-                        }
-                        offsets[i + 1] = offsets[i] + clip.duration
-                        clips.add(clip)
-                        val metadata = MediaMetadata.Builder().setTitle(b.title).setArtist("VoxaGlass").build()
-                        p.addMediaItem(MediaItem.Builder().setUri(Uri.fromFile(clip.file)).setMediaMetadata(metadata).build())
-                        if (i == 0 || p.playbackState == Player.STATE_ENDED) {
-                            p.seekTo(i, 0)
-                            p.setPlaybackSpeed(speed)
-                            p.prepare()
-                            if (i == 0 && preparingPaused) p.pause() else p.play()
-                        }
-                        if (i == 0) loading = false
+                        complete = true
                     }
-                    complete = true
-                }
-                while (isActive) {
-                    p.playerError?.let { throw it }
-                    playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED
-                    val pos = p.currentMediaItemIndex
-                    clips.getOrNull(pos)?.let { clip ->
-                        if (lastPhrase?.cell != clip.segment.cell && b.id == book?.id) {
-                            val d = organizer.data
-                            organizer.save(d.copy(progress = d.progress + (b.id to (clip.segment.cell + 1f) / b.cells.size)))
+                    while (isActive) {
+                        p.playerError?.let { throw it }
+                        playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED
+                        val pos = p.currentMediaItemIndex
+                        clips.getOrNull(pos)?.let { clip ->
+                            if (lastPhrase?.cell != clip.segment.cell && b.id == book?.id) {
+                                val d = organizer.data
+                                organizer.save(d.copy(progress = d.progress + (b.id to (clip.segment.cell + 1f) / b.cells.size)))
+                            }
+                            lastPhrase = clip.segment
+                            index = clip.segment.cell
+                            val at = p.currentPosition.toInt()
+                            if (sheet == Sheet.Player) spectrum = clip.spectrum.getOrNull((at - clip.segment.pre) / 50).orEmpty()
+                            readingHeading = clip.segment.heading
+                            word = if (readingHeading) 0 else clip.cues.lastOrNull { it.ms <= at }?.index ?: clip.segment.from
+                            time = offsets[pos] + at
+                            duration = if (complete) offsets.last() else maxOf(time, b.duration)
                         }
-                        lastPhrase = clip.segment
-                        index = clip.segment.cell
-                        val at = p.currentPosition.toInt()
-                        if (sheet == Sheet.Player) spectrum = clip.spectrum.getOrNull((at - clip.segment.pre) / 50).orEmpty()
-                        readingHeading = clip.segment.heading
-                        word = if (readingHeading) 0 else clip.cues.lastOrNull { it.ms <= at }?.index ?: clip.segment.from
-                        time = offsets[pos] + at
-                        duration = if (complete) offsets.last() else maxOf(time, b.duration)
-                    }
-                    if (complete && p.playbackState == Player.STATE_ENDED) {
-                        if (loop && !manual && nextPhrase == null) {
-                            p.seekTo(0, 0)
-                            p.play()
-                        } else {
-                            index = parts.last().cell
-                            waiting = nextPhrase != null
-                            duration = offsets.last()
-                            time = duration
-                            break
+                        if (complete && p.playbackState == Player.STATE_ENDED) {
+                            if (loop && !manual && nextPhrase == null) {
+                                p.seekTo(0, 0)
+                                p.play()
+                            } else {
+                                index = parts.last().cell
+                                waiting = nextPhrase != null
+                                duration = offsets.last()
+                                time = duration
+                                break
+                            }
                         }
+                        delay(if (playing) 50 else 300)
                     }
-                    delay(if (playing) 50 else 120)
                 }
                 playing = false
                 readingHeading = false
@@ -1092,6 +1101,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         PlaybackService.buttons = null
         audition.stop()
         if (session.isInitialized()) MediaController.releaseFuture(controller)
+        speech.dispose()
         if (library.isCompleted && !library.isCancelled) {
             CoroutineScope(store).launch {
                 library.await().close()

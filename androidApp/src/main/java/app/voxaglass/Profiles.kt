@@ -17,11 +17,8 @@ import androidx.compose.ui.unit.dp
 import app.voxaglass.core.codec
 import kotlinx.serialization.json.*
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 private const val VOICE_ROOT = "https://raw.githubusercontent.com/buferu/VoxaGlass/voice-assets/bank-2"
-private const val BANK = INDEX_URL
 
 data class VoicePack(val size: Long, val sha: String, val url: String)
 
@@ -82,31 +79,19 @@ fun studioProfiles(ctx: Context): List<Voice> = runCatching { parseStudio(cache(
 }
 
 fun refreshStudio(ctx: Context): List<Voice> {
-    val prefs = ctx.getSharedPreferences("studio", Context.MODE_PRIVATE)
-    val http = URL(BANK).openConnection() as HttpURLConnection
-    http.connectTimeout = 7000
-    http.readTimeout = 10000
+    val index = ctx.filesDir.resolve(INDEX_URL.toByteArray().sha256() + ".json")
+    val data = codec.parseToJsonElement(index.readText()).jsonObject.getValue("bank").toString().toByteArray()
+    val parsed = parseStudio(data.decodeToString(throwOnInvalidSequence = true))
+    val target = cache(ctx)
+    val stream = target.startWrite()
     try {
-        prefs.getString("catalog_data_etag", null)?.let { http.setRequestProperty("If-None-Match", it) }
-        if (http.responseCode == 304) return studioProfiles(ctx)
-        check(http.responseCode == 200)
-        val data = codec.parseToJsonElement(http.inputStream.use { it.limited(1000000) }.decodeToString())
-            .jsonObject.getValue("bank").toString().toByteArray()
-        val parsed = parseStudio(data.decodeToString(throwOnInvalidSequence = true))
-        val target = cache(ctx)
-        val stream = target.startWrite()
-        try {
-            stream.write(data)
-            target.finishWrite(stream)
-        } catch (e: Exception) {
-            target.failWrite(stream)
-            throw e
-        }
-        prefs.edit().putString("catalog_data_etag", http.getHeaderField("ETag")).apply()
-        return parsed
-    } finally {
-        http.disconnect()
+        stream.write(data)
+        target.finishWrite(stream)
+    } catch (e: java.io.IOException) {
+        target.failWrite(stream)
+        throw e
     }
+    return parsed
 }
 
 // Monograms stay sharp at every density. The signal around the edge is stable for each speaker.

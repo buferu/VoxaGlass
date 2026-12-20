@@ -36,6 +36,13 @@ class RemoteDesk(private val studio: Studio, private val binding: String) : Auto
                     val client = server.accept()
                     client.use { runCatching { request(it) } }
                 }
+            } catch (failure: java.io.IOException) {
+                if (isActive) {
+                    withContext(Dispatchers.Main) {
+                        android.util.Log.w("RemoteDesk", failure.javaClass.simpleName)
+                        if (studio.deskUrl.endsWith("#$secret")) studio.disconnect()
+                    }
+                }
             } finally {
                 server.close()
             }

@@ -6,7 +6,9 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.*
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -41,16 +43,9 @@ import kotlin.math.*
 class MainActivity : ComponentActivity() {
     private val vm: Studio by viewModels()
     private var pip by mutableStateOf(false)
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
-            event.repeatCount == 0 &&
-            vm.tab == 1 &&
-            vm.sheet == Sheet.None &&
-            vm.button(event.keyCode)
-        ) {
-            return true
-        }
-        return super.dispatchKeyEvent(event)
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (event.repeatCount == 0 && vm.tab == 1 && vm.sheet == Sheet.None && vm.button(keyCode)) return true
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onResume() {

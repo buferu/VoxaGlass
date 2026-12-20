@@ -1,6 +1,10 @@
 package app.voxaglass.core
 
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class ScriptTest {
     @Test fun selectiveChangesPreserveOtherRolesAndFields() {

@@ -23,6 +23,8 @@ class PlaybackService : MediaSessionService() {
         var buttons: ((Int) -> Boolean)? = null
     }
     private lateinit var session: MediaSession
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         val attr = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build()
@@ -213,18 +215,28 @@ class Speech(private val context: Context) {
             val target = cache.resolve("$sig.wav")
             target.outputStream().buffered().use { out ->
                 out.write(wavHeader(total * 2))
-                out.write(ByteArray(2 * head))
+                out.silence(2 * head)
                 for (s in samples) {
                     val value = (s.coerceIn(-1f, 1f) * 32767).roundToInt()
                     out.write(value)
                     out.write(value shr 8)
                 }
-                out.write(ByteArray(2 * (total - head - samples.size)))
+                out.silence(2 * (total - head - samples.size))
             }
             Clip(target, timed, (total * 1000L / RATE).toInt(), part, spectrum(samples)).also {
                 renderedVoice = key
                 clips[sig] = it
                 if (clips.size > 80) clips.remove(clips.keys.first())
+            }
+        }
+    }
+
+    fun dispose() {
+        CoroutineScope(Dispatchers.IO).launch {
+            lock.withLock {
+                engine?.release()
+                engine = null
+                clips.clear()
             }
         }
     }
@@ -240,6 +252,17 @@ class Speech(private val context: Context) {
             engine?.release()
             engine = null
         }
+    }
+}
+
+private fun OutputStream.silence(bytes: Int) {
+    if (bytes <= 0) return
+    val block = ByteArray(minOf(bytes, 8192))
+    var remaining = bytes
+    while (remaining > 0) {
+        val n = minOf(block.size, remaining)
+        write(block, 0, n)
+        remaining -= n
     }
 }
 
