@@ -170,6 +170,23 @@
       "modified": 1797775066,
       "sha256": "812f44da8554939d6fb65877aa442367d1acee5044601278d69ea69fd2e2de2c",
       "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/texts/ru-05/ru-05.asuf"
+    },
+    {
+      "id": "ru-rehearsal",
+      "title": {
+        "en": "Проверка дикции",
+        "ru": "Проверка дикции"
+      },
+      "category": "Studio",
+      "language": "ru",
+      "tags": [],
+      "description": "",
+      "author": "",
+      "cellsCount": 2,
+      "durationMs": 3468,
+      "modified": 1797775843,
+      "sha256": "ae7f2f947a6907a9537bf3458fd5b741c363cefefb0206160ee92f6413c88410",
+      "downloadUrl": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/texts/ru-rehearsal/rehearsal.asuf"
     }
   ],
   "bank": {
