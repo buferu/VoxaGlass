@@ -4,18 +4,30 @@ import android.content.Context
 import android.net.Uri
 import android.text.Html
 import app.voxaglass.core.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
 import java.io.*
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
-import kotlinx.coroutines.*
-import kotlinx.serialization.json.*
 
 const val INDEX_URL = "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/index.json"
 
-data class Remote(val source: String, val url: String, val hash: String, val name: String, val ru: String, val pack: Boolean, val profile: Voice? = null,
-    val language: String = "", val category: String = "", val count: Int = 0, val duration: Int = 0, val modified: Long = 0L)
+data class Remote(
+    val source: String,
+    val url: String,
+    val hash: String,
+    val name: String,
+    val ru: String,
+    val pack: Boolean,
+    val profile: Voice? = null,
+    val language: String = "",
+    val category: String = "",
+    val count: Int = 0,
+    val duration: Int = 0,
+    val modified: Long = 0L,
+)
 
 internal fun connection(text: String, github: Boolean = true): HttpURLConnection {
     val url = URL(text)
@@ -33,9 +45,13 @@ fun readArticle(url: String): String {
     try {
         val html = http.inputStream.use { it.limited(3_000_000).decodeToString() }
         val body = Regex("(?is)<article[^>]*>(.*?)</article>").find(html)?.groupValues?.get(1) ?: html
-        return Html.fromHtml(body.replace(Regex("(?is)<(script|style|head)[^>]*>.*?</\\1>"), ""),
-            Html.FROM_HTML_MODE_COMPACT).toString().trim()
-    } finally { http.disconnect() }
+        return Html.fromHtml(
+            body.replace(Regex("(?is)<(script|style|head)[^>]*>.*?</\\1>"), ""),
+            Html.FROM_HTML_MODE_COMPACT,
+        ).toString().trim()
+    } finally {
+        http.disconnect()
+    }
 }
 
 fun sourceIndex(ctx: Context, url: String, offline: Boolean): List<Remote> {
@@ -51,7 +67,9 @@ fun sourceIndex(ctx: Context, url: String, offline: Boolean): List<Remote> {
                 fresh = http.inputStream.use { it.limited(1_000_000).decodeToString() }
                 tag = http.getHeaderField("ETag").orEmpty()
             }
-        } finally { http.disconnect() }
+        } finally {
+            http.disconnect()
+        }
     }
     val raw = fresh ?: if (dest.isFile) dest.readText() else return emptyList()
     val root = codec.parseToJsonElement(raw).jsonObject
@@ -70,16 +88,25 @@ fun sourceIndex(ctx: Context, url: String, offline: Boolean): List<Remote> {
                 require(key.matches(Regex("[a-zA-Z0-9_-]{1,72}")))
                 val sample = o.getValue("previewUrl").jsonPrimitive.content
                 require(sample.startsWith("https://"))
-                Voice(key, en, ru, R.drawable.pearl, category = o.getValue("category").jsonPrimitive.content,
+                Voice(
+                    key, en, ru, R.drawable.pearl, category = o.getValue("category").jsonPrimitive.content,
                     sample = sample, checksum = sample.toByteArray().sha256(),
-                    pack = VoicePack(0, hash, link), langCode = o.getValue("language").jsonPrimitive.content.take(2).lowercase())
-            } else null
-            Remote(url, link, hash, en, ru, kind == "voices", profile, o["language"]?.jsonPrimitive?.content.orEmpty(),
+                    pack = VoicePack(0, hash, link), langCode = o.getValue("language").jsonPrimitive.content.take(2).lowercase(),
+                )
+            } else {
+                null
+            }
+            Remote(
+                url, link, hash, en, ru, kind == "voices", profile, o["language"]?.jsonPrimitive?.content.orEmpty(),
                 o["category"]?.jsonPrimitive?.content.orEmpty(), o["cellsCount"]?.jsonPrimitive?.int ?: 0,
-                o["durationMs"]?.jsonPrimitive?.int ?: 0, o["modified"]?.jsonPrimitive?.long ?: 0L)
+                o["durationMs"]?.jsonPrimitive?.int ?: 0, o["modified"]?.jsonPrimitive?.long ?: 0L,
+            )
         }
     }
-    if (fresh != null) { dest.writeText(fresh); etag.writeText(tag) }
+    if (fresh != null) {
+        dest.writeText(fresh)
+        etag.writeText(tag)
+    }
     return entries
 }
 
@@ -108,7 +135,10 @@ suspend fun fetchVerified(ctx: Context, entry: Remote, report: (Int) -> Unit): F
                         require(length <= max)
                         if (expected > 0) {
                             val value = (length * 100 / expected).toInt().coerceIn(0, 100)
-                            if (value != last) { report(value); last = value }
+                            if (value != last) {
+                                report(value)
+                                last = value
+                            }
                         }
                     }
                 }
@@ -131,7 +161,9 @@ suspend fun fetchVerified(ctx: Context, entry: Remote, report: (Int) -> Unit): F
         } catch (e: IOException) {
             if (attempt == 2) throw e
             delay(600L shl attempt)
-        } finally { http.disconnect() }
+        } finally {
+            http.disconnect()
+        }
     }
     error("Download failed")
 }
@@ -187,7 +219,9 @@ fun importFile(ctx: Context, uri: Uri): Any {
         ctx.contentResolver.query(uri, arrayOf("_display_name"), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }
-    } else uri.lastPathSegment
+    } else {
+        uri.lastPathSegment
+    }
     val ext = name.orEmpty().substringAfterLast('.').lowercase()
     return requireNotNull(ctx.contentResolver.openInputStream(uri)).buffered().use { stream ->
         stream.mark(8)

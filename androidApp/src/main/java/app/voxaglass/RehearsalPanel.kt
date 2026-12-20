@@ -1,7 +1,7 @@
 package app.voxaglass
 
-import androidx.compose.runtime.Composable
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.Composable
 import kotlin.math.roundToInt
 
 @Composable
@@ -15,7 +15,7 @@ fun Studio.RehearsalPanel() {
     Txt(t("180 Hz high-pass · presence +4.5 dB · 4:1", "Срез 180 Гц · разборчивость +4,5 дБ · 4:1"), 13, colors.sub)
     SwitchRow(t("Sum to mono", "Свести в моно"), pace.mono) { pacing(pace.copy(mono = it)) }
     Strip {
-        listOf(t("Left","Левый"), t("Both","Оба"), t("Right","Правый")).forEachIndexed { i, label ->
+        listOf(t("Left", "Левый"), t("Both", "Оба"), t("Right", "Правый")).forEachIndexed { i, label ->
             Pill(label, pace.ear == i - 1) { pacing(pace.copy(ear = i - 1)) }
         }
     }
@@ -35,10 +35,17 @@ fun Studio.RehearsalPanel() {
     }
     if (book != null) {
         Txt(t("Partner remote", "Пульт напарника"), 18, bold = true)
-        Txt(t("Only on trusted Wi-Fi. Anyone with this link can read and control this notebook. Traffic is unencrypted.",
-            "Только для доверенной сети Wi-Fi. По ссылке доступен текст блокнота и управление чтением. Соединение без шифрования."), 14, colors.sub)
-        if (deskUrl.isEmpty()) Action(t("Start remote", "Включить пульт")) { connect() }
-        else {
+        Txt(
+            t(
+                "Only on trusted Wi-Fi. Anyone with this link can read and control this notebook. Traffic is unencrypted.",
+                "Только для доверенной сети Wi-Fi. По ссылке доступен текст блокнота и управление чтением. Соединение без шифрования.",
+            ),
+            14,
+            colors.sub,
+        )
+        if (deskUrl.isEmpty()) {
+            Action(t("Start remote", "Включить пульт")) { connect() }
+        } else {
             SelectionContainer { Txt(deskUrl, 15, colors.accent) }
             RowAction(t("Disconnect", "Отключить пульт"), danger = true) { disconnect() }
         }

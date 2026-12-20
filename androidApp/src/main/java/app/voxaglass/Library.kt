@@ -5,14 +5,14 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import app.voxaglass.core.*
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.*
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.*
 
 class Library(context: Context) : AutoCloseable {
     private val db: SQLiteConnection = BundledSQLiteDriver().open(
@@ -24,11 +24,13 @@ class Library(context: Context) : AutoCloseable {
         db.execSQL("PRAGMA foreign_keys=ON")
         db.prepare("PRAGMA user_version").use {
             it.step()
-            if (it.getLong(0) == 0L) transaction {
-                context.resources.openRawResource(R.raw.schema).bufferedReader().use { reader ->
-                    reader.readText().split(';').filter(String::isNotBlank).forEach(db::execSQL)
+            if (it.getLong(0) == 0L) {
+                transaction {
+                    context.resources.openRawResource(R.raw.schema).bufferedReader().use { reader ->
+                        reader.readText().split(';').filter(String::isNotBlank).forEach(db::execSQL)
+                    }
+                    db.execSQL("PRAGMA user_version=1")
                 }
-                db.execSQL("PRAGMA user_version=1")
             }
         }
         val cutoff = System.currentTimeMillis() - 30L * 86400000
@@ -67,7 +69,8 @@ class Library(context: Context) : AutoCloseable {
 
     fun all() = books("SELECT payload FROM notebooks ORDER BY is_pinned DESC, updated_at DESC")
     fun history(id: String) = books(
-        "SELECT snapshot_json FROM notebook_revisions WHERE notebook_id=? ORDER BY created_at DESC LIMIT 20", id,
+        "SELECT snapshot_json FROM notebook_revisions WHERE notebook_id=? ORDER BY created_at DESC LIMIT 20",
+        id,
     )
 
     fun search(query: String): Set<String> {
@@ -90,11 +93,14 @@ class Library(context: Context) : AutoCloseable {
         val now = b.modified.toString()
         write(
             "INSERT INTO notebook_revisions(id,notebook_id,snapshot_json,created_at) SELECT ?,id,payload,? FROM notebooks WHERE id=?",
-            newId(), now, b.id,
+            newId(),
+            now,
+            b.id,
         )
         write(
             "DELETE FROM notebook_revisions WHERE notebook_id=? AND id NOT IN (SELECT id FROM notebook_revisions WHERE notebook_id=? ORDER BY created_at DESC LIMIT 20)",
-            b.id, b.id,
+            b.id,
+            b.id,
         )
         write(
             """INSERT INTO notebooks(id,title,default_voice_id,created_at,updated_at,deleted_at,is_pinned,payload)
@@ -110,7 +116,12 @@ class Library(context: Context) : AutoCloseable {
             val key = b.id + ":" + c.id
             write(
                 "INSERT INTO cells(id,notebook_id,sort_order,raw_text,director_note,updated_at) VALUES (?,?,?,?,?,?)",
-                key, b.id, i.toString(), c.text, c.note, now,
+                key,
+                b.id,
+                i.toString(),
+                c.text,
+                c.note,
+                now,
             )
             write("INSERT INTO cells_fts VALUES (?,?,?,?)", key, b.id, c.heading + "\n" + c.text, c.note)
         }
@@ -148,8 +159,13 @@ data class NotebookSettings(
 }
 
 @kotlinx.serialization.Serializable
-data class Publication(val category: String = "", val tags: String = "", val description: String = "",
-    val author: String = "", val language: String = "en") {
+data class Publication(
+    val category: String = "",
+    val tags: String = "",
+    val description: String = "",
+    val author: String = "",
+    val language: String = "en",
+) {
     init {
         require(category.length <= 100 && tags.length <= 1024 && description.length <= 1000 && author.length <= 120)
         require(language.matches(Regex("[a-z]{2}")))
@@ -175,15 +191,23 @@ object ProjectArchive {
             put("encrypted", false)
             put("bound", book.snapshot.isNotEmpty())
             put("durationMs", book.duration)
-            put("voice_ids", JsonArray((book.cells.map { it.voice } + book.voice)
-                .filter(String::isNotEmpty).distinct().map(::JsonPrimitive)))
+            put(
+                "voice_ids",
+                JsonArray(
+                    (book.cells.map { it.voice } + book.voice)
+                        .filter(String::isNotEmpty).distinct().map(::JsonPrimitive),
+                ),
+            )
         }
         val notebook = codec.encodeToString(book.copy(snapshot = "")).toByteArray()
         require(notebook.size <= 16_000_000 && settings.toByteArray().size <= 4_000_000)
         require(assets.size <= 1024 && assets.sumOf { it.length() } <= 128_000_000L)
         ZipOutputStream(out).use { zip ->
-            for ((file, bytes) in mapOf("manifest.json" to manifest.toString().toByteArray(), "notebook.json" to notebook,
-                    "settings_snapshot.json" to settings.toByteArray())) {
+            for ((file, bytes) in mapOf(
+                "manifest.json" to manifest.toString().toByteArray(),
+                "notebook.json" to notebook,
+                "settings_snapshot.json" to settings.toByteArray(),
+            )) {
                 zip.putNextEntry(ZipEntry(file))
                 zip.write(bytes)
                 zip.closeEntry()

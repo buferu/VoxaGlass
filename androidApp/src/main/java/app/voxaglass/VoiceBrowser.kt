@@ -38,11 +38,20 @@ class Audition(private val ctx: Context) {
             val conn = connection(if (external) v.sample else "https://raw.githubusercontent.com/buferu/VoxaGlass/main/" + v.sample)
             conn.connectTimeout = 7000
             conn.readTimeout = 12000
-            try { conn.inputStream.use { it.limited(2_000_000) } } finally { conn.disconnect() }
+            try {
+                conn.inputStream.use { it.limited(2_000_000) }
+            } finally {
+                conn.disconnect()
+            }
         }
         check(external || data.sha256() == v.checksum)
         val tmp = java.io.File.createTempFile("audition", ".ogg", ctx.cacheDir)
-        try { tmp.writeBytes(data); check(tmp.renameTo(file)) } finally { tmp.delete() }
+        try {
+            tmp.writeBytes(data)
+            check(tmp.renameTo(file))
+        } finally {
+            tmp.delete()
+        }
         return file
     }
 
@@ -58,9 +67,20 @@ class Audition(private val ctx: Context) {
                 val next = MediaPlayer()
                 player = next
                 next.setDataSource(file.path)
-                next.setOnPreparedListener { if (player === it) { buffering = false; it.start() } }
+                next.setOnPreparedListener {
+                    if (player === it) {
+                        buffering = false
+                        it.start()
+                    }
+                }
                 next.setOnCompletionListener { if (player === it) stop() }
-                next.setOnErrorListener { p, _, _ -> if (player === p) { stop(); failed() }; true }
+                next.setOnErrorListener { p, _, _ ->
+                    if (player === p) {
+                        stop()
+                        failed()
+                    }
+                    true
+                }
                 next.prepareAsync()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -79,18 +99,21 @@ data class VoiceFilters(
     val local: Boolean = false,
     val reverse: Boolean = false,
 ) {
-    fun cycle(key: String): VoiceFilters = copy(rules = when (rules[key]) {
-        1 -> rules + (key to -1)
-        -1 -> rules - key
-        else -> rules + (key to 1)
-    })
+    fun cycle(key: String): VoiceFilters = copy(
+        rules = when (rules[key]) {
+            1 -> rules + (key to -1)
+            -1 -> rules - key
+            else -> rules + (key to 1)
+        },
+    )
 
     fun accepts(v: Voice, ready: Boolean, query: String): Boolean {
         if (local && !ready) return false
         val lang = v.langCode
         fun passes(value: String, languages: Boolean) = rules[value] != -1 &&
             (rules[value] == 1 || rules.none { (k, rule) -> rule == 1 && (k.length == 2) == languages })
-        return passes(lang, true) && passes(v.category, false) &&
+        return passes(lang, true) &&
+            passes(v.category, false) &&
             (v.en + " " + v.ru + " " + v.key + " " + v.category).searches(query)
     }
 }
@@ -115,7 +138,12 @@ fun Studio.filteredVoices(query: String, installedOnly: Boolean): List<Voice> {
 
 @Composable
 fun Studio.VoiceTools(count: Int, installedOnly: Boolean = false) {
-    DisposableEffect(Unit) { onDispose { audition.stop(); filterOpen = false } }
+    DisposableEffect(Unit) {
+        onDispose {
+            audition.stop()
+            filterOpen = false
+        }
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (!installedOnly) {
             Pill(t("On device", "На устройстве"), filters.local, compact = true) {
@@ -125,39 +153,65 @@ fun Studio.VoiceTools(count: Int, installedOnly: Boolean = false) {
         TagButton("voice")
         Spacer(Modifier.weight(1f))
         Txt(count.toString() + " / " + (if (installedOnly) voicesList.size else collection.size), 14, colors.sub)
-        Tool(Glyph.Tune, t("Filter and sort", "Фильтры и сортировка"),
-            if (filters == VoiceFilters()) colors.ink else colors.accent) { filterOpen = true }
+        Tool(
+            Glyph.Tune,
+            t("Filter and sort", "Фильтры и сортировка"),
+            if (filters == VoiceFilters()) colors.ink else colors.accent,
+        ) { filterOpen = true }
     }
     if (!filterOpen) return
-    AlertDialog(onDismissRequest = { filterOpen = false }, containerColor = colors.bg,
+    AlertDialog(
+        onDismissRequest = { filterOpen = false },
+        containerColor = colors.bg,
         title = { Txt(t("Filter and sort", "Фильтры и сортировка"), 21, bold = true) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Txt(t("Tap once to include, twice to exclude, again to clear.",
-                    "Одно нажатие включает, второе исключает, третье снимает фильтр."), 14, colors.sub)
+                Txt(
+                    t(
+                        "Tap once to include, twice to exclude, again to clear.",
+                        "Одно нажатие включает, второе исключает, третье снимает фильтр.",
+                    ),
+                    14,
+                    colors.sub,
+                )
                 val languages = collection.map { it.langCode }.distinct()
-                val categories = mapOf("anime" to t("Anime", "Аниме"), "character" to t("Character", "Персонажи"),
-                    "studio" to t("Studio", "Студия"), "retro" to t("Retro", "Ретро"))
+                val categories = mapOf(
+                    "anime" to t("Anime", "Аниме"),
+                    "character" to t("Character", "Персонажи"),
+                    "studio" to t("Studio", "Студия"),
+                    "retro" to t("Retro", "Ретро"),
+                )
                 for (id in languages + (categories.keys + collection.map { it.category }).distinct()) {
-                    val mark = when (filters.rules[id]) { 1 -> "✓"; -1 -> "−"; else -> "○" }
-                    RowAction(categories[id] ?: when (id) {
-                        "ru" -> t("Russian", "Русский")
-                        "en" -> t("English", "Английский")
-                        else -> id.uppercase()
-                    }, mark, danger = filters.rules[id] == -1) { filters = filters.cycle(id) }
+                    val mark = when (filters.rules[id]) {
+                        1 -> "✓"
+                        -1 -> "−"
+                        else -> "○"
+                    }
+                    RowAction(
+                        categories[id] ?: when (id) {
+                            "ru" -> t("Russian", "Русский")
+                            "en" -> t("English", "Английский")
+                            else -> id.uppercase()
+                        },
+                        mark,
+                        danger = filters.rules[id] == -1,
+                    ) { filters = filters.cycle(id) }
                 }
-                SwitchRow(t("Reverse order","Обратный порядок"), filters.reverse) { filters = filters.copy(reverse = it) }
-                listOf(t("Recommended", "Рекомендуемые"), "А → Я / A → Z", "Я → А / Z → A",
+                SwitchRow(t("Reverse order", "Обратный порядок"), filters.reverse) { filters = filters.copy(reverse = it) }
+                listOf(
+                    t("Recommended", "Рекомендуемые"), "А → Я / A → Z", "Я → А / Z → A",
                     t("Download size", "Размер загрузки"), t("Installed first", "Сначала установленные"),
-                    t("Language","Язык"), t("Category","Категория"), t("Favorites","Избранные"), t("Synthesis speed","Скорость синтеза"),
-                    t("Most used","Часто используемые"), t("Gender","Пол"), t("Sample rate","Частота записи"))
+                    t("Language", "Язык"), t("Category", "Категория"), t("Favorites", "Избранные"), t("Synthesis speed", "Скорость синтеза"),
+                    t("Most used", "Часто используемые"), t("Gender", "Пол"), t("Sample rate", "Частота записи"),
+                )
                     .forEachIndexed { i, label ->
                         RowAction(label, if (filters.order == i) "✓" else "") { filters = filters.copy(order = i) }
                     }
             }
         },
         dismissButton = { Pill(t("Clear", "Сбросить")) { filters = VoiceFilters() } },
-        confirmButton = { Pill(t("Show", "Показать") + " · " + count, true) { filterOpen = false } })
+        confirmButton = { Pill(t("Show", "Показать") + " · " + count, true) { filterOpen = false } },
+    )
 }
 
 @Composable
@@ -173,32 +227,47 @@ fun Studio.VoiceRow(v: Voice, modifier: Modifier = Modifier, picker: Boolean = f
         else -> t("Studio", "Студия")
     }
     val suffix = if (ready || v.pack?.size == 0L) category else "${((v.pack?.size ?: 0) + 1048575) / 1048576}" + t(" MB", " МБ")
-    Glass(modifier.fillMaxWidth().semantics { selected = selectedVoice }, picked = selectedVoice,
+    Glass(
+        modifier.fillMaxWidth().semantics { selected = selectedVoice },
+        picked = selectedVoice,
         action = {
             if (ready) {
                 audition.stop()
                 chooseVoice(v, picker && returnToPlayer)
                 if (picker) dismissPanel()
-            } else listen(v)
-        }) {
+            } else {
+                listen(v)
+            }
+        },
+    ) {
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Portrait(v, 46)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Txt(label(v), 17, bold = true)
-                Txt(v.langCode.uppercase() + " · " + when {
-                    listening && audition.buffering -> t("Loading…", "Загрузка…")
-                    fetching && percent == 100 -> t("Installing…", "Установка…")
-                    fetching -> "$percent%"
-                    else -> suffix
-                }, 13, colors.sub)
+                Txt(
+                    v.langCode.uppercase() + " · " + when {
+                        listening && audition.buffering -> t("Loading…", "Загрузка…")
+                        fetching && percent == 100 -> t("Installing…", "Установка…")
+                        fetching -> "$percent%"
+                        else -> suffix
+                    },
+                    13,
+                    colors.sub,
+                )
             }
             TagButton("voice:${v.key}")
             Tool(if (listening) Glyph.Pause else Glyph.Play, t("Preview ", "Прослушать ") + label(v), colors.accent) { listen(v) }
-            if (fetching && percent == 100) IconArt(Glyph.Wave, colors.accent, 20)
-            else if (!ready) Tool(if (fetching) Glyph.Close else Glyph.Download,
-                (if (fetching) t("Cancel ", "Отменить ") else t("Download ", "Скачать ")) + label(v)) { installVoice(v) }
-            else if (selectedVoice) IconArt(Glyph.Tick, colors.accent, 20)
+            if (fetching && percent == 100) {
+                IconArt(Glyph.Wave, colors.accent, 20)
+            } else if (!ready) {
+                Tool(
+                    if (fetching) Glyph.Close else Glyph.Download,
+                    (if (fetching) t("Cancel ", "Отменить ") else t("Download ", "Скачать ")) + label(v),
+                ) { installVoice(v) }
+            } else if (selectedVoice) {
+                IconArt(Glyph.Tick, colors.accent, 20)
+            }
         }
     }
 }

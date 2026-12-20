@@ -1,6 +1,5 @@
 package app.voxaglass
 
-import android.graphics.RenderEffect as NativeEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
@@ -8,8 +7,8 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -33,6 +32,7 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
+import android.graphics.RenderEffect as NativeEffect
 
 @Immutable
 data class Palette(val bg: Color, val accent: Color, val ink: Color, val sub: Color, val light: Boolean = false) {
@@ -61,12 +61,26 @@ val LocalPalette = staticCompositionLocalOf { palettes[0] }
 val colors: Palette @Composable get() = LocalPalette.current
 val LocalStudio = staticCompositionLocalOf<Studio> { error("Studio outside app") }
 val LocalBackdrop = staticCompositionLocalOf<GraphicsLayer?> { null }
+
 @OptIn(ExperimentalTextApi::class)
-val manrope = FontFamily(Font(R.font.manrope, FontWeight.Normal,
-    variationSettings = FontVariation.Settings(FontVariation.weight(475))), Font(R.font.manrope, FontWeight.Bold,
-    variationSettings = FontVariation.Settings(FontVariation.weight(720))))
-val faces = listOf(manrope, FontFamily(Font(R.font.literata)), FontFamily(Font(R.font.jetbrainsmono)),
-    FontFamily(Font(R.font.atkinsonhyperlegible)))
+val manrope = FontFamily(
+    Font(
+        R.font.manrope,
+        FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(475)),
+    ),
+    Font(
+        R.font.manrope,
+        FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(720)),
+    ),
+)
+val faces = listOf(
+    manrope,
+    FontFamily(Font(R.font.literata)),
+    FontFamily(Font(R.font.jetbrainsmono)),
+    FontFamily(Font(R.font.atkinsonhyperlegible)),
+)
 
 fun Modifier.capture(layer: GraphicsLayer) = drawWithContent {
     layer.record { this@drawWithContent.drawContent() }
@@ -95,7 +109,14 @@ private class Lens(code: String) {
         shader.apply {
             setFloatUniform("resolution", w, h)
             setFloatUniform("cornerRadii", r, r, r, r)
-            setFloatUniform("refractionIndex", optics.bend * when (z) { 1 -> .04f; 2 -> .095f; else -> .11f })
+            setFloatUniform(
+                "refractionIndex",
+                optics.bend * when (z) {
+                    1 -> .04f
+                    2 -> .095f
+                    else -> .11f
+                },
+            )
             setFloatUniform("chromaticAberration", if (hot) 0f else optics.fringe * .005f)
             setFloatUniform("edgeBevelWidth", 10f * density)
             setFloatUniform("lightDir", -.6f, -.8f)
@@ -103,12 +124,23 @@ private class Lens(code: String) {
             setFloatUniform("touchRipple", 0f)
             setFloatUniform("noiseIntensity", .012f)
             setFloatUniform("shine", optics.shine)
-            if (c.light) setFloatUniform("glassTint", 1f, 1f, 1f, .52f)
-            else setFloatUniform("glassTint", .65f + optics.warmth * .2f, .83f, .9f - optics.warmth * .1f, if (z == 1) .055f else .09f)
+            if (c.light) {
+                setFloatUniform("glassTint", 1f, 1f, 1f, .52f)
+            } else {
+                setFloatUniform("glassTint", .65f + optics.warmth * .2f, .83f, .9f - optics.warmth * .1f, if (z == 1) .055f else .09f)
+            }
         }
         val lens = NativeEffect.createRuntimeShaderEffect(shader, "backdrop")
         if (balanced && z == 1) return lens.asComposeRenderEffect()
-        val blur = density * (if (z == 1) 3f else if (balanced) 6f else 13f)
+        val blur = density * (
+            if (z == 1) {
+                3f
+            } else if (balanced) {
+                6f
+            } else {
+                13f
+            }
+            )
         return NativeEffect.createChainEffect(
             lens,
             NativeEffect.createBlurEffect(blur, blur, Shader.TileMode.CLAMP),
@@ -131,28 +163,59 @@ fun Glass(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val hovered by source.collectIsHoveredAsState()
-    val scale by animateFloatAsState(if (vm.reduced) 1f else if (pressed) .96f else if (hovered) 1.012f else 1f, spring(.7f, 900f), label = "press")
+    val scale by animateFloatAsState(
+        if (vm.reduced) {
+            1f
+        } else if (pressed) {
+            .96f
+        } else if (hovered) {
+            1.012f
+        } else {
+            1f
+        },
+        spring(.7f, 900f),
+        label = "press",
+    )
     val shape = RoundedCornerShape(radius.dp)
     val optics = Build.VERSION.SDK_INT >= 33 && vm.useBackdrop
     val lens = if (Build.VERSION.SDK_INT >= 33 && vm.useBackdrop && bg != null) remember(vm) { Lens(vm.lensSource) } else null
     var pos by remember { mutableStateOf(Offset.Zero) }
-    val edge = if (picked) Brush.linearGradient(listOf(c.accent, c.accent.copy(alpha = .65f)))
-    else Brush.linearGradient(listOf(c.ink.copy(alpha = .28f), c.ink.copy(alpha = .045f), c.ink.copy(alpha = .14f)))
+    val edge = if (picked) {
+        Brush.linearGradient(listOf(c.accent, c.accent.copy(alpha = .65f)))
+    } else {
+        Brush.linearGradient(listOf(c.ink.copy(alpha = .28f), c.ink.copy(alpha = .045f), c.ink.copy(alpha = .14f)))
+    }
     val click = if (action == null) Modifier else Modifier.clickable(source, LocalIndication.current, role = Role.Button, onClick = action)
-    Box(mod.graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape).then(click)
-        .border(if (picked) 1.5.dp else .75.dp, edge, shape)) {
+    Box(
+        mod.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }.clip(shape).then(click)
+            .border(if (picked) 1.5.dp else .75.dp, edge, shape),
+    ) {
         if (bg != null && !vm.contrast) {
             val density = LocalDensity.current.density
             var bounds by remember { mutableStateOf(IntSize.Zero) }
             val effect = remember(bounds, lens, c, z, radius, density, vm.profile, vm.optics, vm.hot) {
                 if (Build.VERSION.SDK_INT >= 33 && lens != null && bounds != IntSize.Zero) {
                     lens.effect(bounds.width.toFloat(), bounds.height.toFloat(), radius * density, z, c, density, vm.profile == 1 || vm.hot, vm.optics, vm.hot)
-                } else if (Build.VERSION.SDK_INT >= 31 && vm.profile != 2) BlurEffect(16f, 16f, TileMode.Clamp)
-                else null
+                } else if (Build.VERSION.SDK_INT >= 31 && vm.profile != 2) {
+                    BlurEffect(16f, 16f, TileMode.Clamp)
+                } else {
+                    null
+                }
             }
-            Box(Modifier.matchParentSize().onGloballyPositioned { pos = it.positionInRoot(); bounds = it.size }
-                .graphicsLayer { renderEffect = effect; clip = true }
-                .drawBehind { translate(-pos.x, -pos.y) { drawLayer(bg) } })
+            Box(
+                Modifier.matchParentSize().onGloballyPositioned {
+                    pos = it.positionInRoot()
+                    bounds = it.size
+                }
+                    .graphicsLayer {
+                        renderEffect = effect
+                        clip = true
+                    }
+                    .drawBehind { translate(-pos.x, -pos.y) { drawLayer(bg) } },
+            )
         }
         val tone = when {
             vm.contrast -> if (c.light) Color.White else Color(0xff101b2c)
@@ -162,25 +225,40 @@ fun Glass(
             c.light -> Color.White.copy(.32f)
             else -> Color(0xffbadaff).copy(if (optics) .018f else .075f)
         }
-        val tint = androidx.compose.animation.animateColorAsState(tone,
-            androidx.compose.animation.core.tween(165), label = "selection")
-        Box(Modifier.matchParentSize().drawBehind { drawRect(tint.value) }.background(Brush.verticalGradient(
-            listOf(Color.White.copy(if (c.light) .21f else .05f), Color.Transparent, c.accent.copy(.024f)))))
+        val tint = androidx.compose.animation.animateColorAsState(
+            tone,
+            androidx.compose.animation.core.tween(165),
+            label = "selection",
+        )
+        Box(
+            Modifier.matchParentSize().drawBehind { drawRect(tint.value) }.background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(if (c.light) .21f else .05f), Color.Transparent, c.accent.copy(.024f)),
+                ),
+            ),
+        )
         content()
     }
 }
 
 @Composable
 fun Txt(
-    text: String, size: Int = 15, color: Color = colors.ink, bold: Boolean = false, mod: Modifier = Modifier,
-    center: Boolean = false, lines: Int = Int.MAX_VALUE,
+    text: String,
+    size: Int = 15,
+    color: Color = colors.ink,
+    bold: Boolean = false,
+    mod: Modifier = Modifier,
+    center: Boolean = false,
+    lines: Int = Int.MAX_VALUE,
 ) {
-    Text(text, mod, color, fontSize = size.sp, fontFamily = manrope,
+    Text(
+        text, mod, color, fontSize = size.sp, fontFamily = manrope,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, lineHeight = (size * 1.31f).sp,
         letterSpacing = (if (size >= 24) -size * .028f else 0f).sp,
         textAlign = if (center) TextAlign.Center else TextAlign.Start, maxLines = lines,
         overflow = TextOverflow.Ellipsis,
-        style = TextStyle(fontFeatureSettings = "tnum", textDirection = TextDirection.ContentOrLtr))
+        style = TextStyle(fontFeatureSettings = "tnum", textDirection = TextDirection.ContentOrLtr),
+    )
 }
 
 enum class Glyph(val svg: String) {
@@ -193,14 +271,19 @@ enum class Glyph(val svg: String) {
     Catalog("M12 2L22 7L12 12L2 7ZM2 12L12 17L22 12M2 17L12 22L22 17"),
     Tune("M3 6H8M13 6H21M3 18H11M16 18H21M3 12H14M19 12H21M8 4V8M14 10V14M11 16V20"),
     Search("M16 16L21 21M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5"),
-    Add("M4 12H20M12 4V20"), Close("M5 5L19 19M19 5L5 19"), Tick("M4 12L9 17L20 6"),
+    Add("M4 12H20M12 4V20"),
+    Close("M5 5L19 19M19 5L5 19"),
+    Tick("M4 12L9 17L20 6"),
     Play("M6 3.8Q6 2 8 3L21 11Q22.5 12 21 13L8 21Q6 22 6 20Z"),
     Pause("M6 4H10V20H6ZM14 4H18V20H14Z"),
     More("M3 12H4M11 12H12M19 12H20"),
-    Folder("M3 5H10L12 8H21V20H3Z"), Pin("M8 3H16L15 10L19 14H5L9 10ZM12 14V22"),
+    Folder("M3 5H10L12 8H21V20H3Z"),
+    Pin("M8 3H16L15 10L19 14H5L9 10ZM12 14V22"),
     Edit("M4 16L16 4Q18 2 20 4Q22 6 20 8L8 20L3 21ZM14 6L18 10"),
-    Back("M20 12H4M11 5L4 12L11 19"), Next("M4 12H20M13 5L20 12L13 19"),
-    Down("M5 9L12 16L19 9"), Prev("M5 5V19M19 5L9 12L19 19Z"),
+    Back("M20 12H4M11 5L4 12L11 19"),
+    Next("M4 12H20M13 5L20 12L13 19"),
+    Down("M5 9L12 16L19 9"),
+    Prev("M5 5V19M19 5L9 12L19 19Z"),
     Skip("M19 5V19M5 5L15 12L5 19Z"),
     Send("M12 15V2M6 8L12 2L18 8M4 13V21H20V13"),
     Trash("M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17"),
@@ -216,8 +299,15 @@ fun IconArt(g: Glyph, color: Color = colors.ink, dp: Int = 22) {
     Canvas(Modifier.size(dp.dp)) {
         scale(if (rtl) -1f else 1f, 1f) {
             scale(size.width / 24f, pivot = Offset.Zero) {
-                drawPath(path, color, style = if (g == Glyph.Play || g == Glyph.Pause) Fill
-                    else Stroke(if (g == Glyph.More) 3.4f else 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(
+                    path,
+                    color,
+                    style = if (g == Glyph.Play || g == Glyph.Pause) {
+                        Fill
+                    } else {
+                        Stroke(if (g == Glyph.More) 3.4f else 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    },
+                )
             }
         }
     }
@@ -225,8 +315,11 @@ fun IconArt(g: Glyph, color: Color = colors.ink, dp: Int = 22) {
 
 @Composable
 fun Tool(g: Glyph, label: String, color: Color = colors.ink, mod: Modifier = Modifier, click: () -> Unit) {
-    Box(mod.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = click)
-        .semantics { contentDescription = label }, Alignment.Center) { IconArt(g, color) }
+    Box(
+        mod.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = click)
+            .semantics { contentDescription = label },
+        Alignment.Center,
+    ) { IconArt(g, color) }
 }
 
 @Composable
@@ -235,11 +328,25 @@ fun Action(label: String, mod: Modifier = Modifier, icon: Glyph? = null, click: 
     val interaction = remember { MutableInteractionSource() }
     val down by interaction.collectIsPressedAsState()
     val hover by interaction.collectIsHoveredAsState()
-    val scale = animateFloatAsState(if (down) .968f else if (hover) 1.01f else 1f,
-        spring(.76f, 850f), label = "action")
-    Box(mod.graphicsLayer { scaleX = scale.value; scaleY = scale.value }.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(32.dp)).background(c.action)
-        .background(Brush.verticalGradient(listOf(Color.White.copy(.18f), Color.Transparent)))
-        .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = click).padding(horizontal = 24.dp, vertical = 13.dp)) {
+    val scale = animateFloatAsState(
+        if (down) {
+            .968f
+        } else if (hover) {
+            1.01f
+        } else {
+            1f
+        },
+        spring(.76f, 850f),
+        label = "action",
+    )
+    Box(
+        mod.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        }.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(32.dp)).background(c.action)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(.18f), Color.Transparent)))
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = click).padding(horizontal = 24.dp, vertical = 13.dp),
+    ) {
         Txt(label, 17, c.onAccent, true, Modifier.align(Alignment.Center).padding(horizontal = if (icon == null) 0.dp else 22.dp), true)
         if (icon != null) Box(Modifier.align(Alignment.CenterEnd)) { IconArt(icon, c.onAccent) }
     }
@@ -248,46 +355,81 @@ fun Action(label: String, mod: Modifier = Modifier, icon: Glyph? = null, click: 
 @Composable
 fun Pill(label: String, picked: Boolean = false, mod: Modifier = Modifier, compact: Boolean = false, click: () -> Unit) {
     Glass(mod.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics { selected = picked }, 32, picked = picked, action = click) {
-        Txt(label, 14, if (picked) colors.accent else colors.ink, true,
-            Modifier.align(Alignment.Center).padding(horizontal = if (compact) 9.dp else 15.dp, vertical = 9.dp), true)
+        Txt(
+            label,
+            14,
+            if (picked) colors.accent else colors.ink,
+            true,
+            Modifier.align(Alignment.Center).padding(horizontal = if (compact) 9.dp else 15.dp, vertical = 9.dp),
+            true,
+        )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrecisionSettingControl(
-    value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier,
-    enabled: Boolean = true, valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     onValueChangeFinished: (() -> Unit)? = null,
-    exact: Boolean = true, whole: Boolean = false, offset: Int = 0, default: Float = 0f, even: Boolean = false,
+    exact: Boolean = true,
+    whole: Boolean = false,
+    offset: Int = 0,
+    default: Float = 0f,
+    even: Boolean = false,
 ) {
     val c = colors
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Slider(value, { n -> onValueChange(when {
-        even -> (kotlin.math.round(n / 2f) * 2f).coerceIn(valueRange)
-        whole -> kotlin.math.round(n)
-        else -> kotlin.math.round(n * 100f) / 100f
-    }) }, Modifier.weight(1f), enabled = enabled, valueRange = valueRange,
-        onValueChangeFinished = onValueChangeFinished,
-        thumb = {
-            Box(Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(Brush.linearGradient(
-                listOf(Color.White, c.action, c.accent))).border(1.dp, c.accent.copy(.6f), RoundedCornerShape(50)))
-        },
-        track = { state ->
-            val fraction = ((state.value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(c.sub.copy(.28f))) {
-                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(c.accent))
-            }
-        })
+        Slider(
+            value,
+            { n ->
+                onValueChange(
+                    when {
+                        even -> (kotlin.math.round(n / 2f) * 2f).coerceIn(valueRange)
+                        whole -> kotlin.math.round(n)
+                        else -> kotlin.math.round(n * 100f) / 100f
+                    },
+                )
+            },
+            Modifier.weight(1f),
+            enabled = enabled,
+            valueRange = valueRange,
+            onValueChangeFinished = onValueChangeFinished,
+            thumb = {
+                Box(
+                    Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(
+                        Brush.linearGradient(
+                            listOf(Color.White, c.action, c.accent),
+                        ),
+                    ).border(1.dp, c.accent.copy(.6f), RoundedCornerShape(50)),
+                )
+            },
+            track = { state ->
+                val fraction = ((state.value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(c.sub.copy(.28f))) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(c.accent))
+                }
+            },
+        )
         if (exact) {
             var editing by remember { mutableStateOf(false) }
             val vm = LocalStudio.current
             val shown = if (whole) (value.toInt() + offset).toString() else (kotlin.math.round(value * 100f) / 100f).toString()
             Pill(shown, compact = true, mod = Modifier.semantics { contentDescription = shown }) { if (enabled) editing = true }
-            if (editing) vm.NumberEntry(value + offset, (valueRange.start + offset)..(valueRange.endInclusive + offset),
-                whole, { editing = false }, even) {
-                onValueChange(it - offset)
-                onValueChangeFinished?.invoke()
+            if (editing) {
+                vm.NumberEntry(
+                    value + offset,
+                    (valueRange.start + offset)..(valueRange.endInclusive + offset),
+                    whole,
+                    { editing = false },
+                    even,
+                ) {
+                    onValueChange(it - offset)
+                    onValueChangeFinished?.invoke()
+                }
             }
         }
         val origin = default.coerceIn(valueRange)
@@ -310,20 +452,38 @@ fun PrecisionSettingControl(
 
 @Composable
 fun Field(
-    value: String, hint: String, mod: Modifier = Modifier, multi: Boolean = false, numeric: Boolean = false,
-    search: Boolean = false, change: (String) -> Unit,
+    value: String,
+    hint: String,
+    mod: Modifier = Modifier,
+    multi: Boolean = false,
+    numeric: Boolean = false,
+    search: Boolean = false,
+    change: (String) -> Unit,
 ) {
     Glass(mod.fillMaxWidth(), radius = if (search) 30 else 19) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (search) { IconArt(Glyph.Search, colors.sub, 19); Spacer(Modifier.width(10.dp)) }
-            BasicTextField(value, change, Modifier.weight(1f).padding(vertical = 13.dp).semantics { contentDescription = hint },
-                textStyle = TextStyle(color = colors.ink, fontFamily = manrope, fontSize = 16.sp, lineHeight = 24.sp,
-                    textDirection = if (numeric) TextDirection.Ltr else TextDirection.Content),
+            if (search) {
+                IconArt(Glyph.Search, colors.sub, 19)
+                Spacer(Modifier.width(10.dp))
+            }
+            BasicTextField(
+                value, change, Modifier.weight(1f).padding(vertical = 13.dp).semantics { contentDescription = hint },
+                textStyle = TextStyle(
+                    color = colors.ink,
+                    fontFamily = manrope,
+                    fontSize = 16.sp,
+                    lineHeight = 24.sp,
+                    textDirection = if (numeric) TextDirection.Ltr else TextDirection.Content,
+                ),
                 singleLine = !multi, minLines = if (multi) 4 else 1, maxLines = if (multi) 12 else 1,
                 keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
                 cursorBrush = SolidColor(colors.accent), decorationBox = { input ->
-                    Box { if (value.isEmpty()) Txt(hint, 15, colors.sub); input() }
-                })
+                    Box {
+                        if (value.isEmpty()) Txt(hint, 15, colors.sub)
+                        input()
+                    }
+                },
+            )
             if (search && value.isNotEmpty()) Tool(Glyph.Close, LocalStudio.current.t("Clear", "Очистить")) { change("") }
         }
     }
@@ -336,15 +496,22 @@ fun Art(id: Int, size: Int, mod: Modifier = Modifier) {
 
 @Composable
 fun Strip(content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp),
-        Alignment.CenterVertically, content)
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Arrangement.spacedBy(8.dp),
+        Alignment.CenterVertically,
+        content,
+    )
 }
 
 @Composable
 fun RowAction(label: String, value: String = "", icon: Glyph? = null, danger: Boolean = false, click: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(16.dp))
-        .clickable(role = Role.Button, onClick = click).padding(horizontal = 8.dp, vertical = 10.dp),
-        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = click).padding(horizontal = 8.dp, vertical = 10.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
         if (icon != null) IconArt(icon, if (danger) colors.danger else colors.accent, 20)
         Txt(label, 16, if (danger) colors.danger else colors.ink, mod = Modifier.weight(1f))
         if (value.isNotEmpty()) Txt(value, 14, colors.accent, true, Modifier.widthIn(max = 145.dp))

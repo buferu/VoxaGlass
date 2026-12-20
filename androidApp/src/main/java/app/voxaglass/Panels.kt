@@ -2,6 +2,7 @@ package app.voxaglass
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -18,7 +19,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
@@ -28,12 +28,10 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import app.voxaglass.core.*
-import java.util.Locale
 import kotlinx.coroutines.*
-import kotlin.math.*
-import android.provider.DocumentsContract
-import androidx.compose.ui.text.input.KeyboardType
 import java.text.DateFormat
+import java.util.Locale
+import kotlin.math.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -75,12 +73,18 @@ fun Studio.Panel(pip: () -> Unit) {
         Sheet.None -> return
     }
     val shade = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(.42f)).clickable(shade, null) { close() }
-        .safeDrawingPadding().imePadding(), Alignment.BottomCenter) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(.42f)).clickable(shade, null) { close() }
+            .safeDrawingPadding().imePadding(),
+        Alignment.BottomCenter,
+    ) {
         key(sheet) {
-            Glass(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(10.dp).arrive(28)
-                .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {},
-                radius = 30, z = 3) {
+            Glass(
+                Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(10.dp).arrive(28)
+                    .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {},
+                radius = 30,
+                z = 3,
+            ) {
                 CompositionLocalProvider(LocalBackdrop provides null) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 19.dp).padding(top = 12.dp, bottom = 20.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -88,233 +92,345 @@ fun Studio.Panel(pip: () -> Unit) {
                             Tool(Glyph.Close, t("Close", "Закрыть")) { close() }
                         }
                         Spacer(Modifier.height(9.dp))
-                        if (sheet == Sheet.Language) LanguageList(Modifier.fillMaxHeight(.77f)) { lang = it; persist(); close() }
-                        else if (sheet == Sheet.Voice) VoicePicker()
-                        else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            when (sheet) {
-                                Sheet.Folder -> {
-                                    RowAction(t("Empty notebook", "Пустой блокнот"), icon = Glyph.Books) { newBlank() }
-                                    RowAction(s(R.string.create), icon = Glyph.Add) { draft = ""; sheet = Sheet.New }
-                                    RowAction(t("Paste from clipboard", "Вставить из буфера"), icon = Glyph.Books) {
-                                        val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
-                                        draft = clip?.getItemAt(0)?.text?.toString()?.take(200000).orEmpty()
-                                        sheet = Sheet.New
-                                    }
-                                    RowAction(t("Import a file", "Открыть файл"), icon = Glyph.Folder) { choose.launch(arrayOf("*/*")) }
-                                    RowAction(t("Import from a link", "Загрузить по ссылке"), icon = Glyph.Next) { sheet = Sheet.ImportUrl }
-                                    RowAction(s(R.string.catalog), icon = Glyph.Catalog) { tab = 2; close() }
-                                }
-                                Sheet.New -> {
-                                    var name by rememberSaveable { mutableStateOf("") }
-                                    var body by rememberSaveable { mutableStateOf(draft) }
-                                    var dialogueMode by rememberSaveable { mutableStateOf(false) }
-                                    Field(name, t("Title", "Название")) { name = it }
-                                    Field(body, t("Each new line starts a cell", "Каждая строка — новая ячейка"), multi = true) { body = it }
-                                    if (':' in body) Pill(t("Assign voices to speakers", "Назначить голоса по ролям"), dialogueMode) {
-                                        dialogueMode = !dialogueMode
-                                    }
-                                    Action(s(R.string.create)) {
-                                        if (body.isBlank()) newBlank(name)
-                                        else {
-                                            val cast = voicesList.filter { it.key.startsWith(if (ru) "ru" else "en") }.map { it.key }
-                                            val cells = if (dialogueMode) dialogue(body, cast) else paragraphs(body)
-                                            save(Book(name.trim().ifEmpty { cells.first().text.take(48) }, cells), true)
+                        if (sheet == Sheet.Language) {
+                            LanguageList(Modifier.fillMaxHeight(.77f)) {
+                                lang = it
+                                persist()
+                                close()
+                            }
+                        } else if (sheet == Sheet.Voice) {
+                            VoicePicker()
+                        } else {
+                            Column(
+                                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                when (sheet) {
+                                    Sheet.Folder -> {
+                                        RowAction(t("Empty notebook", "Пустой блокнот"), icon = Glyph.Books) { newBlank() }
+                                        RowAction(s(R.string.create), icon = Glyph.Add) {
                                             draft = ""
-                                            activeFilter = ""
-                                            query("")
+                                            sheet = Sheet.New
+                                        }
+                                        RowAction(t("Paste from clipboard", "Вставить из буфера"), icon = Glyph.Books) {
+                                            val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+                                            draft = clip?.getItemAt(0)?.text?.toString()?.take(200000).orEmpty()
+                                            sheet = Sheet.New
+                                        }
+                                        RowAction(t("Import a file", "Открыть файл"), icon = Glyph.Folder) { choose.launch(arrayOf("*/*")) }
+                                        RowAction(t("Import from a link", "Загрузить по ссылке"), icon = Glyph.Next) { sheet = Sheet.ImportUrl }
+                                        RowAction(s(R.string.catalog), icon = Glyph.Catalog) {
+                                            tab = 2
+                                            close()
                                         }
                                     }
-                                }
-                                Sheet.Details -> if (b != null) {
-                                    var name by rememberSaveable { mutableStateOf(b.title) }
-                                    var folder by rememberSaveable { mutableStateOf(b.folder) }
-                                    var tags by rememberSaveable { mutableStateOf(b.tags) }
-                                    Field(name, t("Title", "Название")) { name = it }
-                                    Field(folder, t("Folder", "Папка")) { folder = it }
-                                    Field(tags, t("Tags", "Метки")) { tags = it }
-                                    Action(save) {
-                                        if (name.isNotBlank()) { save(b.copy(title = name.trim(), folder = folder.trim(), tags = tags)); close() }
-                                    }
-                                    RowAction(if (b.archived) t("Unarchive", "Из архива") else t("Archive", "В архив"), icon = Glyph.Folder) {
-                                        save(b.copy(archived = !b.archived)); stop(); tab = 0; close()
-                                    }
-                                    RowAction(t("Move to trash for 30 days", "В корзину на 30 дней"), icon = Glyph.Trash, danger = true) {
-                                        bookSelection = setOf(b.id); tab = 0; close(); requestTrash()
-                                    }
-                                }
-                                Sheet.Batch -> if (b != null) BatchEditor(b)
-                                Sheet.Add, Sheet.Edit -> if (b != null) CellEditor(b, if (sheet == Sheet.Add) null else c)
-                                Sheet.Tools -> if (b != null) {
-                                    Txt(cellCount(b.cells.size, ru) + "   ·   " + tokenize(b.text).size + t(" words", " сл.") + "   ·   ≈ " + b.duration.timer(), 14, colors.sub)
-                                    RowAction(t("Notebook details", "Свойства блокнота"), icon = Glyph.Books) { sheet = Sheet.Details }
-                                    if (b.cells.isNotEmpty()) {
-                                        RowAction(t("Select cells", "Выбрать ячейки"), icon = Glyph.Select) {
-                                            startSelection(b); close()
+                                    Sheet.New -> {
+                                        var name by rememberSaveable { mutableStateOf("") }
+                                        var body by rememberSaveable { mutableStateOf(draft) }
+                                        var dialogueMode by rememberSaveable { mutableStateOf(false) }
+                                        Field(name, t("Title", "Название")) { name = it }
+                                        Field(body, t("Each new line starts a cell", "Каждая строка — новая ячейка"), multi = true) { body = it }
+                                        if (':' in body) {
+                                            Pill(t("Assign voices to speakers", "Назначить голоса по ролям"), dialogueMode) {
+                                                dialogueMode = !dialogueMode
+                                            }
                                         }
-                                        RowAction(t("Player", "Плеер"), icon = Glyph.Wave) { sheet = Sheet.Player }
-                                        ReadingControls(b)
-                                    }
-                                    RowAction(t("Micro-earpiece", "Микронаушник"), icon = Glyph.Wave) { sheet = Sheet.Rehearse }
-                                    RowAction(t("Smart pacing", "Подобрать темп"), icon = Glyph.Tune) { sheet = Sheet.Speed }
-                                    RowAction(t("Mirror", "Зеркальный режим"), if (mirror) "✓" else "", Glyph.Expand) { mirror = !mirror; close() }
-                                    RowAction(t("Picture in picture", "Картинка в картинке"), icon = Glyph.Expand, click = pip)
-                                    RowAction(t("Pronunciation", "Словарь произношения"), icon = Glyph.Edit) { sheet = Sheet.Dictionary }
-                                    RowAction(t("Find and replace", "Найти и заменить"), icon = Glyph.Search) { sheet = Sheet.Find }
-                                    RowAction(t("Version history", "История версий"), icon = Glyph.Loop) { versions() }
-                                    RowAction(s(R.string.settings), icon = Glyph.Tune) { close(); tab = 3 }
-                                }
-                                Sheet.Word -> if (b != null && c != null) {
-                                    val w = c.words[selectedWord]
-                                    RowAction(t("Speak just this word", "Прочитать только слово"), icon = Glyph.Play) {
-                                        play(b.copy(cells = listOf(c.copy(text = w.value)))); close()
-                                    }
-                                    RowAction(t("Split here", "Разделить здесь"), icon = Glyph.Edit) { edit(b.split(selected, w.start).cells) }
-                                    RowAction(t("Insert a 0.6 s pause", "Вставить паузу 0,6 с")) {
-                                        val split = b.split(selected, w.end)
-                                        edit(split.replace(split.cells[selected].copy(pause = 600)).cells)
-                                    }
-                                    RowAction(t("Pronunciation", "Уточнить произношение")) { draft = w.value; sheet = Sheet.Dictionary }
-                                    RowAction(t("Loop this cell", "Повторять ячейку"), icon = Glyph.Loop) {
-                                        loop = true; play(b, selected, single = true); close()
-                                    }
-                                }
-                                Sheet.Themes -> Themes()
-                                Sheet.Speed -> {
-                                    var rate by rememberSaveable { mutableStateOf(String.format(Locale.US, "%.2f", speed)) }
-                                    var seconds by rememberSaveable { mutableStateOf("") }
-                                    PrecisionSettingControl(rate.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(.1f, 5f) ?: speed,
-                                        { rate = String.format(Locale.US, "%.2f", it) }, valueRange = .1f..5f, default = 1f)
-                                    Field(rate, "0.10 – 5.00", numeric = true) { rate = it.replace(',', '.') }
-                                    Strip { listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach {
-                                        Pill(it.rate(), rate.toFloatOrNull() == it) { rate = it.toString() }
-                                    } }
-                                    if (b != null) {
-                                        Txt(t("Target duration in seconds", "Желаемая длительность в секундах"), 14, colors.sub)
-                                        Field(seconds, "58", numeric = true) {
-                                            seconds = it
-                                            it.toIntOrNull()?.takeIf { n -> n > 0 }?.let { n -> rate = b.pace(n).toString() }
+                                        Action(s(R.string.create)) {
+                                            if (body.isBlank()) {
+                                                newBlank(name)
+                                            } else {
+                                                val cast = voicesList.filter { it.key.startsWith(if (ru) "ru" else "en") }.map { it.key }
+                                                val cells = if (dialogueMode) dialogue(body, cast) else paragraphs(body)
+                                                save(Book(name.trim().ifEmpty { cells.first().text.take(48) }, cells), true)
+                                                draft = ""
+                                                activeFilter = ""
+                                                query("")
+                                            }
                                         }
                                     }
-                                    Action(t("Apply", "Применить")) {
-                                        val v = rate.toFloatOrNull()
-                                        if (v == null || v !in .1f..5f) message = "0.10 – 5.00"
-                                        else { changeSpeed(v); close() }
-                                    }
-                                }
-                                Sheet.Player -> if (b != null) FullPlayer(b)
-                                Sheet.Sound -> SoundEditor()
-                                Sheet.Rehearse -> RehearsalPanel()
-                                Sheet.Sleep -> Column {
-                                    var minutes by rememberSaveable { mutableStateOf(sleep.toString()) }
-                                    Txt(t("Minutes", "Минуты"))
-                                    PrecisionSettingControl(minutes.toFloatOrNull() ?: 0f, { minutes = it.toInt().toString() },
-                                        valueRange = 0f..1440f, whole = true)
-                                    Action(t("Apply", "Применить")) {
-                                        val n = minutes.toIntOrNull()
-                                        if (n != null && n >= 0) { timer(n); sheet = Sheet.Player }
-                                        else message = t("Enter whole minutes", "Введите целое число минут")
-                                    }
-                                    Strip {
-                                    listOf(0, 5, 15, 30, 60).forEach { min ->
-                                        Pill(if (min == 0) t("Off", "Выкл.") else "$min " + t("min", "мин"), min == sleep) {
-                                            timer(min); sheet = Sheet.Player
+                                    Sheet.Details -> if (b != null) {
+                                        var name by rememberSaveable { mutableStateOf(b.title) }
+                                        var folder by rememberSaveable { mutableStateOf(b.folder) }
+                                        var tags by rememberSaveable { mutableStateOf(b.tags) }
+                                        Field(name, t("Title", "Название")) { name = it }
+                                        Field(folder, t("Folder", "Папка")) { folder = it }
+                                        Field(tags, t("Tags", "Метки")) { tags = it }
+                                        Action(save) {
+                                            if (name.isNotBlank()) {
+                                                save(b.copy(title = name.trim(), folder = folder.trim(), tags = tags))
+                                                close()
+                                            }
+                                        }
+                                        RowAction(if (b.archived) t("Unarchive", "Из архива") else t("Archive", "В архив"), icon = Glyph.Folder) {
+                                            save(b.copy(archived = !b.archived))
+                                            stop()
+                                            tab = 0
+                                            close()
+                                        }
+                                        RowAction(t("Move to trash for 30 days", "В корзину на 30 дней"), icon = Glyph.Trash, danger = true) {
+                                            bookSelection = setOf(b.id)
+                                            tab = 0
+                                            close()
+                                            requestTrash()
                                         }
                                     }
-                                }
-                                }
-                                Sheet.Export -> if (b != null) {
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Format.entries.forEach { f -> Pill(f.name, f == format) { format = f } }
+                                    Sheet.Batch -> if (b != null) BatchEditor(b)
+                                    Sheet.Add, Sheet.Edit -> if (b != null) CellEditor(b, if (sheet == Sheet.Add) null else c)
+                                    Sheet.Tools -> if (b != null) {
+                                        Txt(cellCount(b.cells.size, ru) + "   ·   " + tokenize(b.text).size + t(" words", " сл.") + "   ·   ≈ " + b.duration.timer(), 14, colors.sub)
+                                        RowAction(t("Notebook details", "Свойства блокнота"), icon = Glyph.Books) { sheet = Sheet.Details }
+                                        if (b.cells.isNotEmpty()) {
+                                            RowAction(t("Select cells", "Выбрать ячейки"), icon = Glyph.Select) {
+                                                startSelection(b)
+                                                close()
+                                            }
+                                            RowAction(t("Player", "Плеер"), icon = Glyph.Wave) { sheet = Sheet.Player }
+                                            ReadingControls(b)
+                                        }
+                                        RowAction(t("Micro-earpiece", "Микронаушник"), icon = Glyph.Wave) { sheet = Sheet.Rehearse }
+                                        RowAction(t("Smart pacing", "Подобрать темп"), icon = Glyph.Tune) { sheet = Sheet.Speed }
+                                        RowAction(t("Mirror", "Зеркальный режим"), if (mirror) "✓" else "", Glyph.Expand) {
+                                            mirror = !mirror
+                                            close()
+                                        }
+                                        RowAction(t("Picture in picture", "Картинка в картинке"), icon = Glyph.Expand, click = pip)
+                                        RowAction(t("Pronunciation", "Словарь произношения"), icon = Glyph.Edit) { sheet = Sheet.Dictionary }
+                                        RowAction(t("Find and replace", "Найти и заменить"), icon = Glyph.Search) { sheet = Sheet.Find }
+                                        RowAction(t("Version history", "История версий"), icon = Glyph.Loop) { versions() }
+                                        RowAction(s(R.string.settings), icon = Glyph.Tune) {
+                                            close()
+                                            tab = 3
+                                        }
                                     }
-                                    if (format == Format.ASUF) ProjectOptions()
-                                    if (format == Format.MP4) {
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                            Box(Modifier.width(90.dp).height(150.dp), Alignment.Center) {
-                                                Box(Modifier.aspectRatio(video.width.toFloat()/video.height)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(if (video.chroma) Color.Green else Color(0xff0f1d34)), Alignment.Center) {
-                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                        b.cells.firstOrNull()?.words.orEmpty().take(3).forEachIndexed { i, token ->
-                                                            Txt(token.value, if (i == 1) 11 else 8,
-                                                                if (i == 1 && !video.chroma) Color(0xff6bffb8) else Color.White, true, lines = 1)
+                                    Sheet.Word -> if (b != null && c != null) {
+                                        val w = c.words[selectedWord]
+                                        RowAction(t("Speak just this word", "Прочитать только слово"), icon = Glyph.Play) {
+                                            play(b.copy(cells = listOf(c.copy(text = w.value))))
+                                            close()
+                                        }
+                                        RowAction(t("Split here", "Разделить здесь"), icon = Glyph.Edit) { edit(b.split(selected, w.start).cells) }
+                                        RowAction(t("Insert a 0.6 s pause", "Вставить паузу 0,6 с")) {
+                                            val split = b.split(selected, w.end)
+                                            edit(split.replace(split.cells[selected].copy(pause = 600)).cells)
+                                        }
+                                        RowAction(t("Pronunciation", "Уточнить произношение")) {
+                                            draft = w.value
+                                            sheet = Sheet.Dictionary
+                                        }
+                                        RowAction(t("Loop this cell", "Повторять ячейку"), icon = Glyph.Loop) {
+                                            loop = true
+                                            play(b, selected, single = true)
+                                            close()
+                                        }
+                                    }
+                                    Sheet.Themes -> Themes()
+                                    Sheet.Speed -> {
+                                        var rate by rememberSaveable { mutableStateOf(String.format(Locale.US, "%.2f", speed)) }
+                                        var seconds by rememberSaveable { mutableStateOf("") }
+                                        PrecisionSettingControl(
+                                            rate.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(.1f, 5f) ?: speed,
+                                            { rate = String.format(Locale.US, "%.2f", it) },
+                                            valueRange = .1f..5f,
+                                            default = 1f,
+                                        )
+                                        Field(rate, "0.10 – 5.00", numeric = true) { rate = it.replace(',', '.') }
+                                        Strip {
+                                            listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach {
+                                                Pill(it.rate(), rate.toFloatOrNull() == it) { rate = it.toString() }
+                                            }
+                                        }
+                                        if (b != null) {
+                                            Txt(t("Target duration in seconds", "Желаемая длительность в секундах"), 14, colors.sub)
+                                            Field(seconds, "58", numeric = true) {
+                                                seconds = it
+                                                it.toIntOrNull()?.takeIf { n -> n > 0 }?.let { n -> rate = b.pace(n).toString() }
+                                            }
+                                        }
+                                        Action(t("Apply", "Применить")) {
+                                            val v = rate.toFloatOrNull()
+                                            if (v == null || v !in .1f..5f) {
+                                                message = "0.10 – 5.00"
+                                            } else {
+                                                changeSpeed(v)
+                                                close()
+                                            }
+                                        }
+                                    }
+                                    Sheet.Player -> if (b != null) FullPlayer(b)
+                                    Sheet.Sound -> SoundEditor()
+                                    Sheet.Rehearse -> RehearsalPanel()
+                                    Sheet.Sleep -> Column {
+                                        var minutes by rememberSaveable { mutableStateOf(sleep.toString()) }
+                                        Txt(t("Minutes", "Минуты"))
+                                        PrecisionSettingControl(
+                                            minutes.toFloatOrNull() ?: 0f,
+                                            { minutes = it.toInt().toString() },
+                                            valueRange = 0f..1440f,
+                                            whole = true,
+                                        )
+                                        Action(t("Apply", "Применить")) {
+                                            val n = minutes.toIntOrNull()
+                                            if (n != null && n >= 0) {
+                                                timer(n)
+                                                sheet = Sheet.Player
+                                            } else {
+                                                message = t("Enter whole minutes", "Введите целое число минут")
+                                            }
+                                        }
+                                        Strip {
+                                            listOf(0, 5, 15, 30, 60).forEach { min ->
+                                                Pill(if (min == 0) t("Off", "Выкл.") else "$min " + t("min", "мин"), min == sleep) {
+                                                    timer(min)
+                                                    sheet = Sheet.Player
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Sheet.Export -> if (b != null) {
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Format.entries.forEach { f -> Pill(f.name, f == format) { format = f } }
+                                        }
+                                        if (format == Format.ASUF) ProjectOptions()
+                                        if (format == Format.MP4) {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                                Box(Modifier.width(90.dp).height(150.dp), Alignment.Center) {
+                                                    Box(
+                                                        Modifier.aspectRatio(video.width.toFloat() / video.height)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(if (video.chroma) Color.Green else Color(0xff0f1d34)),
+                                                        Alignment.Center,
+                                                    ) {
+                                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                            b.cells.firstOrNull()?.words.orEmpty().take(3).forEachIndexed { i, token ->
+                                                                Txt(
+                                                                    token.value,
+                                                                    if (i == 1) 11 else 8,
+                                                                    if (i == 1 && !video.chroma) Color(0xff6bffb8) else Color.White,
+                                                                    true,
+                                                                    lines = 1,
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
+                                                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    listOf("9:16", "16:9", "1:1", "4:5").forEach { ratio ->
+                                                        Pill(ratio, video.ratio == ratio) { video = video.copy(ratio = ratio) }
+                                                    }
+                                                }
                                             }
-                                            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                listOf("9:16","16:9","1:1","4:5").forEach { ratio ->
-                                                    Pill(ratio, video.ratio == ratio) { video = video.copy(ratio = ratio) }
+                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Txt(t("Frames per second", "Кадры в секунду"))
+                                                PrecisionSettingControl(
+                                                    video.fps.toFloat(),
+                                                    { video = video.copy(fps = it.toInt()) },
+                                                    valueRange = 1f..60f,
+                                                    whole = true,
+                                                    default = 60f,
+                                                )
+                                                Txt(t("Short edge · px", "Короткая сторона · пкс"))
+                                                PrecisionSettingControl(
+                                                    video.base.toFloat(),
+                                                    { video = video.copy(base = it.toInt()) },
+                                                    valueRange = 144f..1080f,
+                                                    whole = true,
+                                                    even = true,
+                                                    default = 540f,
+                                                )
+                                                Pill(t("Chroma key", "Хромакей"), video.chroma) { video = video.copy(chroma = !video.chroma) }
+                                            }
+                                        }
+                                        Txt(
+                                            if (format == Format.ASUF) {
+                                                t(
+                                                    "Portable project with all cells, cues and pronunciations.",
+                                                    "Переносимый проект с ячейками, заметками и словарём.",
+                                                )
+                                            } else {
+                                                t("Saved on this device.", "Файл сохраняется на устройстве.")
+                                            },
+                                            14,
+                                            colors.sub,
+                                        )
+                                        if (exporting >= 0) {
+                                            Txt("$exporting%", 19, colors.accent)
+                                        } else {
+                                            Action(
+                                                if (format != Format.ASUF) {
+                                                    t("Save file", "Сохранить файл")
+                                                } else {
+                                                    t("Save notebook", "Сохранить блокнот") + " · .asuf"
+                                                },
+                                                icon = Glyph.Send,
+                                            ) {
+                                                output.launch(
+                                                    Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                                        addCategory(Intent.CATEGORY_OPENABLE)
+                                                        type = format.mime
+                                                        putExtra(Intent.EXTRA_TITLE, b.title.take(65).replace('/', '-') + "." + format.name.lowercase())
+                                                        targetFolder?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(it)) }
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Sheet.History -> {
+                                        if (history.isEmpty()) Txt(t("No earlier versions", "Это первая версия"), color = colors.sub)
+                                        history.forEach { prior ->
+                                            RowAction(
+                                                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(java.util.Date(prior.modified)) +
+                                                    "\n" + prior.text.take(56),
+                                                t("Restore", "Вернуть"),
+                                            ) {
+                                                stop()
+                                                save(prior, true)
+                                            }
+                                        }
+                                    }
+                                    Sheet.Script -> preview?.let { p ->
+                                        p.cells.take(3).forEachIndexed { i, line -> Txt((i + 1).toString() + "   " + line.text, 16) }
+                                        Action(t("Add to notebooks", "В блокноты"), icon = Glyph.Add) { save(p.copy(id = newId()), true) }
+                                    }
+                                    Sheet.Source, Sheet.ImportUrl -> {
+                                        val article = sheet == Sheet.ImportUrl
+                                        var url by rememberSaveable { mutableStateOf("") }
+                                        Field(url, if (article) "https://" else "https://raw.githubusercontent.com/…") { url = it }
+                                        Action(if (article) t("Read article", "Загрузить текст") else t("Add index.json", "Подключить index.json")) { source(url.trim(), article) }
+                                        if (!article) {
+                                            RowAction(t("Import .vpack or .asuf", "Открыть .vpack или .asuf"), icon = Glyph.Folder) { choose.launch(arrayOf("*/*")) }
+                                            sources.forEach { src ->
+                                                RowAction(src.substringAfter("githubusercontent.com/"), t("Refresh", "Обновить")) { source(src) }
+                                                RowAction(t("Remove source", "Удалить источник"), danger = true) {
+                                                    removeSource(src)
                                                 }
                                             }
                                         }
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Txt(t("Frames per second","Кадры в секунду"))
-                                            PrecisionSettingControl(video.fps.toFloat(), { video = video.copy(fps = it.toInt()) },
-                                                valueRange = 1f..60f, whole = true, default = 60f)
-                                            Txt(t("Short edge · px","Короткая сторона · пкс"))
-                                            PrecisionSettingControl(video.base.toFloat(), { video = video.copy(base = it.toInt()) },
-                                                valueRange = 144f..1080f, whole = true, even = true, default = 540f)
-                                            Pill(t("Chroma key", "Хромакей"), video.chroma) { video = video.copy(chroma = !video.chroma) }
+                                    }
+                                    Sheet.Find, Sheet.Dictionary -> if (b != null) {
+                                        val dict = sheet == Sheet.Dictionary
+                                        var key by rememberSaveable { mutableStateOf(if (dict) draft else "") }
+                                        var value by rememberSaveable { mutableStateOf("") }
+                                        Field(key, t("Word or phrase", "Слово или фраза")) { key = it }
+                                        Field(value, if (dict) t("Pronounce as", "Читать как") else t("Replace with", "Заменить на")) { value = it }
+                                        Action(save) {
+                                            if (key.isNotBlank()) {
+                                                if (dict) {
+                                                    save(b.copy(rules = b.rules + (key to value)))
+                                                } else {
+                                                    edit(b.cells.map { it.copy(text = it.text.replace(key, value)) })
+                                                }
+                                                draft = ""
+                                                close()
+                                            }
                                         }
-                                    }
-                                    Txt(if (format == Format.ASUF) t("Portable project with all cells, cues and pronunciations.",
-                                        "Переносимый проект с ячейками, заметками и словарём.") else t("Saved on this device.", "Файл сохраняется на устройстве."), 14, colors.sub)
-                                    if (exporting >= 0) Txt("$exporting%", 19, colors.accent)
-                                    else Action(if (format != Format.ASUF) t("Save file", "Сохранить файл") else
-                                        t("Save notebook", "Сохранить блокнот") + " · .asuf", icon = Glyph.Send) {
-                                        output.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                                            addCategory(Intent.CATEGORY_OPENABLE)
-                                            type = format.mime
-                                            putExtra(Intent.EXTRA_TITLE, b.title.take(65).replace('/', '-') + "." + format.name.lowercase())
-                                            targetFolder?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(it)) }
-                                        })
-                                    }
-                                }
-                                Sheet.History -> {
-                                    if (history.isEmpty()) Txt(t("No earlier versions", "Это первая версия"), color = colors.sub)
-                                    history.forEach { prior ->
-                                        RowAction(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(java.util.Date(prior.modified)) +
-                                            "\n" + prior.text.take(56), t("Restore", "Вернуть")) { stop(); save(prior, true) }
-                                    }
-                                }
-                                Sheet.Script -> preview?.let { p ->
-                                    p.cells.take(3).forEachIndexed { i, line -> Txt((i + 1).toString() + "   " + line.text, 16) }
-                                    Action(t("Add to notebooks", "В блокноты"), icon = Glyph.Add) { save(p.copy(id = newId()), true) }
-                                }
-                                Sheet.Source, Sheet.ImportUrl -> {
-                                    val article = sheet == Sheet.ImportUrl
-                                    var url by rememberSaveable { mutableStateOf("") }
-                                    Field(url, if (article) "https://" else "https://raw.githubusercontent.com/…") { url = it }
-                                    Action(if (article) t("Read article", "Загрузить текст") else t("Add index.json", "Подключить index.json")) { source(url.trim(), article) }
-                                    if (!article) {
-                                        RowAction(t("Import .vpack or .asuf", "Открыть .vpack или .asuf"), icon = Glyph.Folder) { choose.launch(arrayOf("*/*")) }
-                                        sources.forEach { src ->
-                                            RowAction(src.substringAfter("githubusercontent.com/"), t("Refresh", "Обновить")) { source(src) }
-                                            RowAction(t("Remove source", "Удалить источник"), danger = true) {
-                                                removeSource(src)
+                                        if (dict) {
+                                            b.rules.forEach { (k, v) ->
+                                                RowAction("$k → $v", icon = Glyph.Trash) { save(b.copy(rules = b.rules - k)) }
                                             }
                                         }
                                     }
+                                    else -> Unit
                                 }
-                                Sheet.Find, Sheet.Dictionary -> if (b != null) {
-                                    val dict = sheet == Sheet.Dictionary
-                                    var key by rememberSaveable { mutableStateOf(if (dict) draft else "") }
-                                    var value by rememberSaveable { mutableStateOf("") }
-                                    Field(key, t("Word or phrase", "Слово или фраза")) { key = it }
-                                    Field(value, if (dict) t("Pronounce as", "Читать как") else t("Replace with", "Заменить на")) { value = it }
-                                    Action(save) {
-                                        if (key.isNotBlank()) {
-                                            if (dict) save(b.copy(rules = b.rules + (key to value)))
-                                            else edit(b.cells.map { it.copy(text = it.text.replace(key, value)) })
-                                            draft = ""; close()
-                                        }
-                                    }
-                                    if (dict) b.rules.forEach { (k, v) ->
-                                        RowAction("$k → $v", icon = Glyph.Trash) { save(b.copy(rules = b.rules - k)) }
-                                    }
-                                }
-                                else -> Unit
                             }
                         }
                     }
@@ -343,10 +459,14 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
     Field(note, t("Silent direction", "Заметка для себя")) { note = it }
     Action(s(R.string.save)) {
         if (text.isNotBlank()) {
-            val next = (c ?: Cell(text)).copy(text = text, heading = heading.trim(), note = note, voice = v, speed = pace, pause = pause,
-                before = before, pitch = pitch, pan = pan, gain = gain, muted = mute, collapsed = collapsed)
+            val next = (c ?: Cell(text)).copy(
+                text = text, heading = heading.trim(), note = note, voice = v, speed = pace, pause = pause,
+                before = before, pitch = pitch, pan = pan, gain = gain, muted = mute, collapsed = collapsed,
+            )
             edit(b.cells.toMutableList().apply { if (c == null) add(selected, next) else set(selected, next) })
-        } else message = t("Add some text", "Введите текст")
+        } else {
+            message = t("Add some text", "Введите текст")
+        }
     }
     Strip {
         Pill(t("Default", "Основной"), v.isEmpty()) { v = "" }
@@ -368,13 +488,16 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
     PrecisionSettingControl(pan, { pan = it }, valueRange = -1f..1f)
     if (c != null) {
         RowAction(t("Select multiple", "Выбрать несколько"), icon = Glyph.Select) {
-            startSelection(b, selected); sheet = Sheet.None
+            startSelection(b, selected)
+            sheet = Sheet.None
         }
         RowAction(t("Duplicate", "Дублировать"), icon = Glyph.Add) {
             edit(b.cells.toMutableList().apply { add(selected + 1, c.copy(id = newId())) })
         }
-        if (selected < b.cells.lastIndex) RowAction(t("Merge with next", "Объединить со следующей")) {
-            edit(b.cells.toMutableList().apply { set(selected, c.copy(text = c.text + " " + removeAt(selected + 1).text)) })
+        if (selected < b.cells.lastIndex) {
+            RowAction(t("Merge with next", "Объединить со следующей")) {
+                edit(b.cells.toMutableList().apply { set(selected, c.copy(text = c.text + " " + removeAt(selected + 1).text)) })
+            }
         }
         RowAction(t("Delete cell", "Удалить ячейку"), icon = Glyph.Trash, danger = true) {
             requestCellDeletion(setOf(c.id))
@@ -397,7 +520,7 @@ fun Studio.FullPlayer(b: Book) {
                     val amplitude = 2.dp.toPx() + 42.dp.toPx() * energy
                     for (side in listOf(-1, 1)) {
                         val x = center.x + side * (64.dp.toPx() + (size.width / 2 - 76.dp.toPx()) * i / 16)
-                        drawLine(tint.copy(.35f + .6f * energy), Offset(x,center.y - amplitude), Offset(x,center.y + amplitude), 2.dp.toPx(), StrokeCap.Round)
+                        drawLine(tint.copy(.35f + .6f * energy), Offset(x, center.y - amplitude), Offset(x, center.y + amplitude), 2.dp.toPx(), StrokeCap.Round)
                     }
                 }
             }
@@ -406,8 +529,13 @@ fun Studio.FullPlayer(b: Book) {
         Txt(v?.let(::label).orEmpty(), 15, colors.accent, true, Modifier.clickable { openVoices(true) }.padding(horizontal = 16.dp, vertical = 13.dp))
         if (readingHeading) Txt(current.heading, 18, colors.speaking, true) else Words(current, index, b, true)
         val max = duration.takeIf { active?.id == b.id && it > 0 } ?: b.duration
-        PrecisionSettingControl(time.toFloat().coerceAtMost(max.toFloat()), { if (active?.id == b.id) seek(it.toInt()) },
-            enabled = active?.id == b.id, whole = true, valueRange = 0f..max.coerceAtLeast(1).toFloat())
+        PrecisionSettingControl(
+            time.toFloat().coerceAtMost(max.toFloat()),
+            { if (active?.id == b.id) seek(it.toInt()) },
+            enabled = active?.id == b.id,
+            whole = true,
+            valueRange = 0f..max.coerceAtLeast(1).toFloat(),
+        )
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             Txt(time.timer(), 13, colors.sub)
             Txt(max.timer(), 13, colors.sub)
@@ -442,8 +570,12 @@ private fun Studio.SoundEditor() {
         Pill(t("Warm radio", "Тёплый эфир"), config == radio) { config = radio }
     }
     Action(t("Apply to voice", "Применить к голосу")) {
-        if (exporting == -1) { applySound(config); sheet = Sheet.Player }
-        else message = t("Wait for export to finish", "Дождитесь окончания экспорта")
+        if (exporting == -1) {
+            applySound(config)
+            sheet = Sheet.Player
+        } else {
+            message = t("Wait for export to finish", "Дождитесь окончания экспорта")
+        }
     }
     Strip {
         Pill(t("Compressor", "Компрессор"), config.compress) { config = config.copy(compress = !config.compress) }
@@ -458,7 +590,6 @@ private fun Studio.SoundEditor() {
             PrecisionSettingControl(config.bands[i].toFloat(), { value ->
                 config = config.copy(bands = config.bands.toMutableList().apply { set(i, value.roundToInt()) })
             }, Modifier.weight(1f), valueRange = -9f..9f, whole = true)
-
         }
     }
 }

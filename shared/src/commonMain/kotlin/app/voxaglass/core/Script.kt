@@ -5,7 +5,10 @@ import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-val codec = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+val codec = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
 fun newId(): String = Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16)
 
 @Serializable
@@ -27,8 +30,11 @@ data class Cell(
     val chips: List<String> = emptyList(),
 ) {
     val words get() = tokenize(text)
-    fun estimate(speedFactor: Float) = if (muted) 0 else
+    fun estimate(speedFactor: Float) = if (muted) {
+        0
+    } else {
         (words.size * 410 / (speed * speedFactor)).roundToInt() + pause + before
+    }
 }
 
 @Serializable
@@ -58,19 +64,29 @@ data class Book(
         val first = c.text.take(at).trimEnd()
         val second = c.text.drop(at).trimStart()
         if (first.isEmpty() || second.isEmpty()) return this
-        return copy(cells = cells.toMutableList().apply {
-            set(index, c.copy(text = first, pause = 0))
-            add(index + 1, c.copy(id = newId(), text = second, note = "", heading = "", before = 0))
-        })
+        return copy(
+            cells = cells.toMutableList().apply {
+                set(index, c.copy(text = first, pause = 0))
+                add(index + 1, c.copy(id = newId(), text = second, note = "", heading = "", before = 0))
+            },
+        )
     }
 
     fun validate(): Book {
         require(title.isNotBlank() && cells.size in 0..10000)
         require(speed in .1f..5f && cells.distinctBy { it.id }.size == cells.size)
-        require(cells.all {
-            it.pan in -1f..1f && it.speed in .1f..5f && it.gain in -24f..12f && it.pitch in -12f..12f &&
-                it.pause in 0..60000 && it.before in 0..60000 && it.text.length <= 200000 && it.heading.length <= 240
-        })
+        require(
+            cells.all {
+                it.pan in -1f..1f &&
+                    it.speed in .1f..5f &&
+                    it.gain in -24f..12f &&
+                    it.pitch in -12f..12f &&
+                    it.pause in 0..60000 &&
+                    it.before in 0..60000 &&
+                    it.text.length <= 200000 &&
+                    it.heading.length <= 240
+            },
+        )
         return this
     }
 
@@ -85,8 +101,7 @@ data class Book(
 data class Token(val start: Int, val end: Int, val value: String)
 
 private val wordPattern = Regex("""\d{1,2}\.\d{1,2}\.\d{4}|\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?(?:[ \u00a0]?[₽%])?|[\p{L}\p{M}\d+]+(?:[’'\-][\p{L}\p{M}\d]+)*""")
-fun tokenize(text: String): List<Token> =
-    wordPattern.findAll(text).map { Token(it.range.first, it.range.last + 1, it.value) }.toList()
+fun tokenize(text: String): List<Token> = wordPattern.findAll(text).map { Token(it.range.first, it.range.last + 1, it.value) }.toList()
 
 fun paragraphs(text: String): List<Cell> = text.lineSequence().map { it.trim() }
     .filter { it.isNotEmpty() }.map { Cell(it) }.toList()
@@ -96,12 +111,15 @@ fun dialogue(text: String, voices: List<String>): List<Cell> {
     return paragraphs(text).map {
         val speaker = it.text.substringBefore(':', "").trim()
         val line = it.text.substringAfter(':').trim()
-        if (speaker.length !in 1..36 || line.isBlank() || voices.isEmpty()) it
-        else it.copy(
-            note = speaker,
-            text = line,
-            voice = speakers.getOrPut(speaker) { voices[speakers.size % voices.size] },
-        )
+        if (speaker.length !in 1..36 || line.isBlank() || voices.isEmpty()) {
+            it
+        } else {
+            it.copy(
+                note = speaker,
+                text = line,
+                voice = speakers.getOrPut(speaker) { voices[speakers.size % voices.size] },
+            )
+        }
     }
 }
 

@@ -1,7 +1,6 @@
 package app.voxaglass
 
 import android.content.Context
-import androidx.compose.ui.graphics.asImageBitmap
 import android.util.AtomicFile
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -13,12 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
-import java.io.File
 import app.voxaglass.core.codec
+import kotlinx.serialization.json.*
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlinx.serialization.json.*
 
 private const val VOICE_ROOT = "https://raw.githubusercontent.com/buferu/VoxaGlass/voice-assets/bank-2"
 private const val BANK = INDEX_URL
@@ -57,10 +57,12 @@ internal fun parseStudio(raw: String): List<Voice> {
         require(speaker in 0..(if (model == "en_US-libritts_r") 903 else 0))
         require(pitch in -6f..6f && tempo in .65f..1.5f)
         require(field("preview").matches(Regex("catalog/(samples|previews)/[A-Za-z0-9_-]+\\.ogg")))
-        require(checksum.matches(field("sha256")) && field("category") in setOf("anime","studio","character","retro"))
-        Voice(id, label("en"), label("ru"), R.drawable.pearl, speaker, model, pitch, tempo,
+        require(checksum.matches(field("sha256")) && field("category") in setOf("anime", "studio", "character", "retro"))
+        Voice(
+            id, label("en"), label("ru"), R.drawable.pearl, speaker, model, pitch, tempo,
             field("category"), field("preview"), field("sha256"), packs[model], avatar = item["avatarSha256"]?.jsonPrimitive?.content.orEmpty(),
-            gender = item["gender"]?.jsonPrimitive?.content.orEmpty(), hz = item["hz"]?.jsonPrimitive?.int ?: 0)
+            gender = item["gender"]?.jsonPrimitive?.content.orEmpty(), hz = item["hz"]?.jsonPrimitive?.int ?: 0,
+        )
     }
     require(voices.all { base -> entries.any { it.key == base.key && it.model == base.key && it.pack == null } })
     require(entries.distinctBy { it.model to it.speaker }.size == entries.size)
@@ -75,10 +77,9 @@ internal fun localModel(ctx: Context, key: String): File? {
 
 private fun cache(ctx: Context) = AtomicFile(ctx.filesDir.resolve("studio-voices-v2.json"))
 
-fun studioProfiles(ctx: Context): List<Voice> =
-    runCatching { parseStudio(cache(ctx).readFully().decodeToString()) }.getOrElse {
-        parseStudio(ctx.assets.open("bank.json").bufferedReader().use { it.readText() })
-    }
+fun studioProfiles(ctx: Context): List<Voice> = runCatching { parseStudio(cache(ctx).readFully().decodeToString()) }.getOrElse {
+    parseStudio(ctx.assets.open("bank.json").bufferedReader().use { it.readText() })
+}
 
 fun refreshStudio(ctx: Context): List<Voice> {
     val prefs = ctx.getSharedPreferences("studio", Context.MODE_PRIVATE)
@@ -103,28 +104,39 @@ fun refreshStudio(ctx: Context): List<Voice> {
         }
         prefs.edit().putString("catalog_data_etag", http.getHeaderField("ETag")).apply()
         return parsed
-    } finally { http.disconnect() }
+    } finally {
+        http.disconnect()
+    }
 }
 
 // Monograms stay sharp at every density. The signal around the edge is stable for each speaker.
 private val inks = listOf(0xff134471, 0xff863550, 0xff28655e, 0xff623e87, 0xff963c29, 0xff344476, 0xff126482)
+
 @Composable
 fun Portrait(profile: Voice?, size: Int, modifier: Modifier = Modifier) {
     val key = profile?.key.orEmpty()
     val ctx = LocalStudio.current.app
     val digest = profile?.avatar.orEmpty()
     val portrait by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, digest) {
-        if (checksum.matches(digest)) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val file = ctx.cacheDir.resolve("$digest.png")
-                val bytes = if (file.exists() && file.length() < 256000) file.readBytes() else {
-                    val http = connection("https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/$key.png")
-                    try { http.inputStream.use { it.limited(256000) } } finally { http.disconnect() }
-                }
-                check(bytes.sha256() == digest)
-                if (!file.exists()) file.writeBytes(bytes)
-                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-            }.getOrNull()
+        if (checksum.matches(digest)) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val file = ctx.cacheDir.resolve("$digest.png")
+                    val bytes = if (file.exists() && file.length() < 256000) {
+                        file.readBytes()
+                    } else {
+                        val http = connection("https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/$key.png")
+                        try {
+                            http.inputStream.use { it.limited(256000) }
+                        } finally {
+                            http.disconnect()
+                        }
+                    }
+                    check(bytes.sha256() == digest)
+                    if (!file.exists()) file.writeBytes(bytes)
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                }.getOrNull()
+            }
         }
     }
     portrait?.let {
@@ -135,16 +147,23 @@ fun Portrait(profile: Voice?, size: Int, modifier: Modifier = Modifier) {
     val tone = Color(inks[(seed xor (seed ushr 11)) % inks.size])
     val name = if (LocalStudio.current.ru) profile?.ru else profile?.en
     val glyph = name.orEmpty().take(2).uppercase().ifEmpty { "♪" }
-    Box(modifier.size(size.dp).clip(CircleShape).background(Brush.linearGradient(listOf(tone, tone.copy(alpha = .88f)))),
-        contentAlignment = Alignment.Center) {
+    Box(
+        modifier.size(size.dp).clip(CircleShape).background(Brush.linearGradient(listOf(tone, tone.copy(alpha = .88f)))),
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             val r = this.size.minDimension * .44f
             repeat(44) { i ->
                 val angle = (i * Math.PI / 22).toFloat()
                 val unit = Offset(kotlin.math.cos(angle), kotlin.math.sin(angle))
                 val length = if ((seed shr (i % 24)) and 1 == 1) .14f else .05f
-                drawLine(Color.White.copy(.65f), center + unit * r, center + unit * r * (1f - length),
-                    r * .035f, StrokeCap.Round)
+                drawLine(
+                    Color.White.copy(.65f),
+                    center + unit * r,
+                    center + unit * r * (1f - length),
+                    r * .035f,
+                    StrokeCap.Round,
+                )
             }
         }
         Txt(glyph, (size * .30f).toInt(), Color.White, true, center = true, lines = 1)

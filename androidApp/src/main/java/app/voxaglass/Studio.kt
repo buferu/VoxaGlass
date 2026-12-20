@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.view.KeyEvent
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,16 +12,37 @@ import androidx.media3.common.*
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.voxaglass.core.*
+import kotlinx.coroutines.*
+import kotlinx.serialization.encodeToString
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
-import kotlinx.coroutines.*
-import kotlinx.serialization.encodeToString
-import android.view.KeyEvent
 
 enum class Sheet {
-    Add, New, Edit, Batch, Details, Tools, Word, Voice, Speed, Player, Export, Language, Themes,
-    History, Source, Script, Folder, Dictionary, Find, ImportUrl, Sleep, Sound, Rehearse, None
+    Add,
+    New,
+    Edit,
+    Batch,
+    Details,
+    Tools,
+    Word,
+    Voice,
+    Speed,
+    Player,
+    Export,
+    Language,
+    Themes,
+    History,
+    Source,
+    Script,
+    Folder,
+    Dictionary,
+    Find,
+    ImportUrl,
+    Sleep,
+    Sound,
+    Rehearse,
+    None,
 }
 
 @Stable
@@ -89,8 +111,10 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     var shareFile by mutableStateOf<Uri?>(null)
     private var defaults: NotebookSettings? = null
 
-    fun settings(b: Book) = NotebookSettings(sound, pace, voice, auto, speakHeadings, font, size, line,
-        theme, b.rules, b.speed, optics, publication)
+    fun settings(b: Book) = NotebookSettings(
+        sound, pace, voice, auto, speakHeadings, font, size, line,
+        theme, b.rules, b.speed, optics, publication,
+    )
 
     private fun restore(config: NotebookSettings) {
         stop()
@@ -110,8 +134,16 @@ class Studio(val app: Application) : AndroidViewModel(app) {
 
     fun acceptProject(b: Book, apply: Boolean) {
         incoming = null
-        val copy = if (apply) b else b.copy(snapshot = "", voice = "", speed = 1f,
-            cells = b.cells.map { it.copy(voice = "", speed = 1f, pause = 350, before = 0, pitch = 0f, gain = 0f, pan = 0f) })
+        val copy = if (apply) {
+            b
+        } else {
+            b.copy(
+                snapshot = "",
+                voice = "",
+                speed = 1f,
+                cells = b.cells.map { it.copy(voice = "", speed = 1f, pause = 350, before = 0, pitch = 0f, gain = 0f, pan = 0f) },
+            )
+        }
         save(copy, true)
     }
 
@@ -130,7 +162,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 files.add(opus)
             }
             ProjectArchive.write(b.copy(snapshot = codec.encodeToString(config)), tmp.outputStream(), files)
-        } finally { folder.deleteRecursively() }
+        } finally {
+            folder.deleteRecursively()
+        }
     }
     var video by mutableStateOf(Video())
     var targetFolder by mutableStateOf(prefs.getString("saf", null))
@@ -159,14 +193,20 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         persist()
         restartIfActive()
     }
-    var sound by mutableStateOf(Sound(
-        clarity = prefs.getBoolean("clarity", false),
-        bands = List(10) { prefs.getInt("eq$it", 0) },
-        compress = prefs.getBoolean("compress", false),
-        gate = prefs.getBoolean("gate", false),
-        room = prefs.getInt("room", 0),
-    ))
-    val speech = Speech(app).also { it.pace = pace; it.sound = sound; it.headings = speakHeadings }
+    var sound by mutableStateOf(
+        Sound(
+            clarity = prefs.getBoolean("clarity", false),
+            bands = List(10) { prefs.getInt("eq$it", 0) },
+            compress = prefs.getBoolean("compress", false),
+            gate = prefs.getBoolean("gate", false),
+            room = prefs.getInt("room", 0),
+        ),
+    )
+    val speech = Speech(app).also {
+        it.pace = pace
+        it.sound = sound
+        it.headings = speakHeadings
+    }
     private val limitedGraphics by lazy {
         val manager = app.getSystemService(android.app.ActivityManager::class.java)
         val info = android.app.ActivityManager.MemoryInfo()
@@ -231,7 +271,10 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 catalog = withContext(store) { (listOf(INDEX_URL) + sources).distinct().flatMap { runCatching { sourceIndex(app, it, true) }.getOrDefault(emptyList()) } }
                 setProfiles(loadProfiles())
                 loaded = true
-            }.onFailure { library.completeExceptionally(it); fail(it) }
+            }.onFailure {
+                library.completeExceptionally(it)
+                fail(it)
+            }
         }
     }
 
@@ -264,14 +307,24 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         stop()
         stage = 4
         persist()
-        pending?.let { draft = it; pending = null; sheet = Sheet.New }
+        pending?.let {
+            draft = it
+            pending = null
+            sheet = Sheet.New
+        }
     }
 
     fun save(b: Book, open: Boolean = false) {
         val now = System.currentTimeMillis()
-        val updated = b.copy(modified = now, created = b.created.takeIf { it > 0 } ?: b.modified.takeIf { it > 0 } ?: now,
-            snapshot = if (b.snapshot.isNotEmpty() && b.id == currentId) codec.encodeToString(settings(b)) else b.snapshot)
-        runCatching { updated.validate() }.onFailure { fail(it); return }
+        val updated = b.copy(
+            modified = now,
+            created = b.created.takeIf { it > 0 } ?: b.modified.takeIf { it > 0 } ?: now,
+            snapshot = if (b.snapshot.isNotEmpty() && b.id == currentId) codec.encodeToString(settings(b)) else b.snapshot,
+        )
+        runCatching { updated.validate() }.onFailure {
+            fail(it)
+            return
+        }
         books = (listOf(updated) + books.filterNot { it.id == b.id }).sortedByDescending { it.pinned }
         if (open) open(updated)
         if (updated.deleted != 0L && currentId == updated.id) {
@@ -386,12 +439,23 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             if (section == -1 || section == 2 || section == 3) applySound(audio)
             if (section == 2) changeSpeed(savedSpeed)
             if (section in listOf(-1, 0, 1, 3, 6)) pacing(timing)
-            if (section == -1 || section == 4) { theme = savedTheme; optics = savedLens }
+            if (section == -1 || section == 4) {
+                theme = savedTheme
+                optics = savedLens
+            }
             if (section == -1 || section == 5) reduced = savedMotion
             if (section == -1 || section == 7) targetFolder = savedFolder
-            if (section == -1 || section == 8) { sources = savedSources; catalog = savedCatalog; viewModelScope.launch { setProfiles(loadProfiles()) } }
+            if (section == -1 || section == 8) {
+                sources = savedSources
+                catalog = savedCatalog
+                viewModelScope.launch { setProfiles(loadProfiles()) }
+            }
             if (section == -1 || section == 9) previewText = savedPreview
-            if (section == -1 || section == 10) { font = savedFont; size = savedSize; line = savedLine }
+            if (section == -1 || section == 10) {
+                font = savedFont
+                size = savedSize
+                line = savedLine
+            }
             persist()
         }
     }
@@ -402,19 +466,33 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         when (section) {
             0 -> pacing(pace.copy(gaps = p.gaps, scale = p.scale, repeatMs = p.repeatMs))
             1 -> pacing(pace.copy(numbers = p.numbers))
-            2 -> { applySound(Sound(clarity = sound.clarity)); changeSpeed(1f) }
+            2 -> {
+                applySound(Sound(clarity = sound.clarity))
+                changeSpeed(1f)
+            }
             3 -> {
                 disconnect()
                 applySound(sound.copy(clarity = false))
                 pacing(pace.copy(shadow = false, words = p.words, wait = false, clauses = true, repeatMs = p.repeatMs))
             }
-            4 -> { theme = 0; optics = Optics() }
+            4 -> {
+                theme = 0
+                optics = Optics()
+            }
             5 -> reduced = false
             6 -> pacing(pace.copy(ear = 0, mono = false))
             7 -> targetFolder = null
-            8 -> { sources = emptyList(); catalog = catalog.filter { it.source == INDEX_URL }; viewModelScope.launch { setProfiles(loadProfiles()) } }
+            8 -> {
+                sources = emptyList()
+                catalog = catalog.filter { it.source == INDEX_URL }
+                viewModelScope.launch { setProfiles(loadProfiles()) }
+            }
             9 -> previewText = ""
-            10 -> { font = 0; size = 24f; line = 1.4f }
+            10 -> {
+                font = 0
+                size = 24f
+                line = 1.4f
+            }
         }
         persist()
         offerUndo(revert)
@@ -465,8 +543,11 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     fun removeVoice(v: Voice) {
         if (v.model in voices.map { it.model } || exporting != -1) return
         val affected = collection.filter { it.model == v.model }.map { it.key }.toSet()
-        confirmation = Confirmation(t("Remove model?", "Удалить модель?"),
-            t("Voices on this model", "Связанных голосов") + " · " + affected.size, t("Remove","Удалить")) {
+        confirmation = Confirmation(
+            t("Remove model?", "Удалить модель?"),
+            t("Voices on this model", "Связанных голосов") + " · " + affected.size,
+            t("Remove", "Удалить"),
+        ) {
             stop()
             viewModelScope.launch {
                 runCatching {
@@ -542,8 +623,14 @@ class Studio(val app: Application) : AndroidViewModel(app) {
 
     fun installVoice(v: Voice) {
         val pack = v.pack ?: return
-        if (download == pack.url) { if (percent < 100) transfer?.cancel(); return }
-        if (download.isNotEmpty()) { message = t("A download is in progress", "Дождитесь загрузки"); return }
+        if (download == pack.url) {
+            if (percent < 100) transfer?.cancel()
+            return
+        }
+        if (download.isNotEmpty()) {
+            message = t("A download is in progress", "Дождитесь загрузки")
+            return
+        }
         percent = 0
         download = pack.url
         transfer = viewModelScope.launch {
@@ -556,7 +643,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                         check(pack.size == 0L || archive.length() == pack.size)
                         percent = 100
                         java.util.zip.ZipInputStream(archive.inputStream().buffered()).use { install(app, it, v.model) }
-                    } finally { archive.delete() }
+                    } finally {
+                        archive.delete()
+                    }
                 }
                 setProfiles(loadProfiles())
                 message = label(v) + t(" is ready", " · Установлено")
@@ -565,7 +654,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 android.util.Log.w("VoxaGlass", e.javaClass.simpleName)
                 message = t("Download failed. Tap the arrow to retry.", "Загрузка не удалась. Нажмите стрелку ещё раз.")
-            } finally { download = "" }
+            } finally {
+                download = ""
+            }
         }
     }
 
@@ -600,7 +691,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 android.util.Log.w("VoxaGlass", e.javaClass.simpleName)
                 catalogStatus = t("Offline", "Локально")
-            } finally { refreshRunning = false }
+            } finally {
+                refreshRunning = false
+            }
         }
     }
 
@@ -625,7 +718,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         val b = book
         val at = index
         val start = word.coerceAtLeast(0)
-        val resume = active?.id == b?.id && active != null &&
+        val resume = active?.id == b?.id &&
+            active != null &&
             (if (loading) !preparingPaused else player?.playWhenReady == true && word >= 0)
         val paused = active != null && active?.id == b?.id && !resume && word >= 0
         stop()
@@ -673,7 +767,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         when (code) {
             KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_PAGE_UP -> repeatPhrase()
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_NEXT,
-            KeyEvent.KEYCODE_PAGE_DOWN -> trigger()
+            KeyEvent.KEYCODE_PAGE_DOWN,
+            -> trigger()
             else -> return false
         }
         return true
@@ -718,8 +813,12 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         active = b
         if (b.id == book?.id) {
             val d = organizer.data
-            organizer.save(d.copy(played = d.played + (b.id to System.currentTimeMillis()),
-                progress = d.progress + (b.id to cell.toFloat() / b.cells.size)))
+            organizer.save(
+                d.copy(
+                    played = d.played + (b.id to System.currentTimeMillis()),
+                    progress = d.progress + (b.id to cell.toFloat() / b.cells.size),
+                ),
+            )
         }
         singleCell = single
         preparingPaused = startPaused
@@ -798,7 +897,10 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                         duration = if (complete) offsets.last() else maxOf(time, b.duration)
                     }
                     if (complete && p.playbackState == Player.STATE_ENDED) {
-                        if (loop && !manual && nextPhrase == null) { p.seekTo(0, 0); p.play() } else {
+                        if (loop && !manual && nextPhrase == null) {
+                            p.seekTo(0, 0)
+                            p.play()
+                        } else {
                             index = parts.last().cell
                             waiting = nextPhrase != null
                             duration = offsets.last()
@@ -882,9 +984,14 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     fun timer(min: Int) {
         sleepJob?.cancel()
         sleep = min
-        if (min > 0) sleepJob = viewModelScope.launch {
-            while (sleep > 0) { delay(60000); sleep-- }
-            player?.pause()
+        if (min > 0) {
+            sleepJob = viewModelScope.launch {
+                while (sleep > 0) {
+                    delay(60000)
+                    sleep--
+                }
+                player?.pause()
+            }
         }
     }
 
@@ -898,8 +1005,11 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     val tmp = File.createTempFile("vox", "." + type.name.lowercase(), app.cacheDir)
                     try {
-                        if (type == Format.ASUF) writeProject(tmp, b, config, audio)
-                        else renderFile(tmp, type, b, speech, voice, auto, video) { exporting = it }
+                        if (type == Format.ASUF) {
+                            writeProject(tmp, b, config, audio)
+                        } else {
+                            renderFile(tmp, type, b, speech, voice, auto, video) { exporting = it }
+                        }
                         requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { out ->
                             tmp.inputStream().use { it.copyTo(out) }
                         }
@@ -920,8 +1030,14 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 val result = withContext(Dispatchers.IO) { importFile(app, uri) }
                 when (result) {
                     is Book -> if (result.snapshot.isEmpty()) save(result, true) else incoming = result
-                    is Voice -> { setProfiles(loadProfiles()); sheet = Sheet.Voice }
-                    is String -> { draft = result; sheet = Sheet.New }
+                    is Voice -> {
+                        setProfiles(loadProfiles())
+                        sheet = Sheet.Voice
+                    }
+                    is String -> {
+                        draft = result
+                        sheet = Sheet.New
+                    }
                 }
             }.onFailure(::fail)
         }
@@ -953,7 +1069,10 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     fun fetch(entry: Remote) {
-        if (download.isNotEmpty()) { if (download == entry.url) transfer?.cancel(); return }
+        if (download.isNotEmpty()) {
+            if (download == entry.url) transfer?.cancel()
+            return
+        }
         percent = 0
         download = entry.url
         transfer = viewModelScope.launch {
@@ -962,7 +1081,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 import(Uri.fromFile(file))
             } catch (e: Exception) {
                 fail(e)
-            } finally { download = "" }
+            } finally {
+                download = ""
+            }
         }
     }
 
@@ -972,7 +1093,12 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         audition.stop()
         if (session.isInitialized()) MediaController.releaseFuture(controller)
         if (library.isCompleted && !library.isCancelled) {
-            CoroutineScope(store).launch { library.await().close(); store.close() }
-        } else store.close()
+            CoroutineScope(store).launch {
+                library.await().close()
+                store.close()
+            }
+        } else {
+            store.close()
+        }
     }
 }

@@ -8,14 +8,14 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.voxaglass.core.*
 import com.k2fsa.sherpa.onnx.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
-import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.math.*
 
 class PlaybackService : MediaSessionService() {
@@ -28,8 +28,11 @@ class PlaybackService : MediaSessionService() {
         val attr = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build()
         val player = ExoPlayer.Builder(this).setAudioAttributes(attr, true).setHandleAudioBecomingNoisy(true).build()
         session = MediaSession.Builder(this, player).setCallback(object : MediaSession.Callback {
-            override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo,
-                intent: android.content.Intent): Boolean {
+            override fun onMediaButtonEvent(
+                session: MediaSession,
+                controllerInfo: MediaSession.ControllerInfo,
+                intent: android.content.Intent,
+            ): Boolean {
                 @Suppress("DEPRECATION")
                 val event = intent.getParcelableExtra<android.view.KeyEvent>(android.content.Intent.EXTRA_KEY_EVENT)
                 if (event != null && event.action == 0 && event.repeatCount == 0 && buttons?.invoke(event.keyCode) == true) return true
@@ -45,11 +48,24 @@ class PlaybackService : MediaSessionService() {
     }
 }
 
-data class Voice(val key: String, val en: String, val ru: String, val art: Int, val speaker: Int = 0,
-    val model: String = key, val pitch: Float = 0f, val tempo: Float = 1f,
-    val category: String = "studio", val sample: String = "", val checksum: String = "",
-    val pack: VoicePack? = null, val langCode: String = key.take(2).lowercase(), val avatar: String = "",
-    val gender: String = "", val hz: Int = 0)
+data class Voice(
+    val key: String,
+    val en: String,
+    val ru: String,
+    val art: Int,
+    val speaker: Int = 0,
+    val model: String = key,
+    val pitch: Float = 0f,
+    val tempo: Float = 1f,
+    val category: String = "studio",
+    val sample: String = "",
+    val checksum: String = "",
+    val pack: VoicePack? = null,
+    val langCode: String = key.take(2).lowercase(),
+    val avatar: String = "",
+    val gender: String = "",
+    val hz: Int = 0,
+)
 val voices = listOf(
     Voice("ru_RU-dmitri", "Dmitri", "Дмитрий", R.drawable.prism),
     Voice("en_US-ljspeech", "Clara", "Клара", R.drawable.pearl),
@@ -74,8 +90,17 @@ fun Book.segments(start: Int = 0, word: Int = 0, single: Boolean = false, headin
             while (end < words.size && end - j < (if (pace.shadow && !pace.clauses) pace.words else 20)) {
                 val gap = c.text.substring(words[end - 1].end, words[end].start)
                 val boundary = pace.gap(gap)
-                if (boundary >= 0 && (pace.gaps[boundary] > 0 || !pace.shadow && (boundary >= 2 || end - j >= 8) ||
-                        pace.shadow && pace.clauses)) break
+                if (boundary >= 0 &&
+                    (
+                        pace.gaps[boundary] > 0 ||
+                            !pace.shadow &&
+                            (boundary >= 2 || end - j >= 8) ||
+                            pace.shadow &&
+                            pace.clauses
+                        )
+                ) {
+                    break
+                }
                 end++
             }
             val until = words.getOrNull(end)?.start ?: c.text.length
@@ -94,10 +119,14 @@ fun ByteArray.sha256() = MessageDigest.getInstance("SHA-256").digest(this).joinT
 
 class Speech(private val context: Context) {
     @Volatile var pace = Pacing()
+
     @Volatile var headings = false
+
     @Volatile var sound = Sound()
     private val lock = Mutex()
+
     @Volatile var profiles: List<Voice> = voices
+
     @Volatile var renderedVoice = ""
         private set
     private var current = ""
@@ -127,8 +156,11 @@ class Speech(private val context: Context) {
         if (key == current) engine?.let { return it }
         engine?.release()
         engine = null
-        val root = if (voices.any { it.key == key }) copyVoice(key)
-        else requireNotNull(localModel(context, key)) { "Missing voice: $key" }
+        val root = if (voices.any { it.key == key }) {
+            copyVoice(key)
+        } else {
+            requireNotNull(localModel(context, key)) { "Missing voice: $key" }
+        }
         val data = File(context.noBackupFilesDir, "speech-1/espeak-ng-data")
         if (!File(data, ".ready").isFile) {
             copyVoice("espeak-ng-data")
@@ -148,59 +180,63 @@ class Speech(private val context: Context) {
         }
     }
 
-    suspend fun render(book: Book, part: Segment, default: String, auto: Boolean, speed: Float = 1f): Clip =
-        withContext(Dispatchers.IO) {
-            lock.withLock {
-                val cell = book.cells[part.cell]
-                val key = cell.voice.ifEmpty { voiceFor(part.text, book.voice.ifEmpty { default }, auto) }
-                val line = spokenText(if (pace.numbers) normalize(part.text, key.startsWith("ru")) else part.text, book.rules)
-                val dsp = sound
-                val profile = profiles.firstOrNull { it.key == key }
-                val sig = listOf(key, profile, line, part, cell.speed, cell.pitch, cell.gain, speed, dsp).toString().toByteArray().sha256()
-                clips[sig]?.takeIf { it.file.isFile }?.let { renderedVoice = key; return@withLock it }
-                val tts = model(profile?.model ?: key)
-                val started = System.nanoTime()
-                val factor = (cell.speed * speed * (profile?.tempo ?: 1f)).coerceIn(.1f, 5f)
-                val neural = factor.coerceIn(.65f, 1.65f)
-                val sid = profile?.speaker ?: 0
-                val result = tts.generate(line, sid, neural)
-                check(result.samples.isNotEmpty() && result.sampleRate > 0)
-                currentCoroutineContext().ensureActive()
-                val tuned = cell.copy(pitch = (cell.pitch + (profile?.pitch ?: 0f)).coerceIn(-12f, 12f))
-                val samples = process(result.samples, result.sampleRate, factor / neural, tuned)
-                dsp.apply(samples)
-                rtf = (System.nanoTime() - started) * RATE / 1e9 / samples.size
-                val head = (part.pre * RATE.toLong() / 1000).toInt()
-                val total = head + samples.size + (part.post * RATE.toLong() / 1000).toInt()
-                val timed = align(tokenize(part.text), samples, RATE).map {
-                    it.copy(index = it.index + part.from, ms = it.ms + part.pre, end = it.end + part.pre)
+    suspend fun render(book: Book, part: Segment, default: String, auto: Boolean, speed: Float = 1f): Clip = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val cell = book.cells[part.cell]
+            val key = cell.voice.ifEmpty { voiceFor(part.text, book.voice.ifEmpty { default }, auto) }
+            val line = spokenText(if (pace.numbers) normalize(part.text, key.startsWith("ru")) else part.text, book.rules)
+            val dsp = sound
+            val profile = profiles.firstOrNull { it.key == key }
+            val sig = listOf(key, profile, line, part, cell.speed, cell.pitch, cell.gain, speed, dsp).toString().toByteArray().sha256()
+            clips[sig]?.takeIf { it.file.isFile }?.let {
+                renderedVoice = key
+                return@withLock it
+            }
+            val tts = model(profile?.model ?: key)
+            val started = System.nanoTime()
+            val factor = (cell.speed * speed * (profile?.tempo ?: 1f)).coerceIn(.1f, 5f)
+            val neural = factor.coerceIn(.65f, 1.65f)
+            val sid = profile?.speaker ?: 0
+            val result = tts.generate(line, sid, neural)
+            check(result.samples.isNotEmpty() && result.sampleRate > 0)
+            currentCoroutineContext().ensureActive()
+            val tuned = cell.copy(pitch = (cell.pitch + (profile?.pitch ?: 0f)).coerceIn(-12f, 12f))
+            val samples = process(result.samples, result.sampleRate, factor / neural, tuned)
+            dsp.apply(samples)
+            rtf = (System.nanoTime() - started) * RATE / 1e9 / samples.size
+            val head = (part.pre * RATE.toLong() / 1000).toInt()
+            val total = head + samples.size + (part.post * RATE.toLong() / 1000).toInt()
+            val timed = align(tokenize(part.text), samples, RATE).map {
+                it.copy(index = it.index + part.from, ms = it.ms + part.pre, end = it.end + part.pre)
+            }
+            cache.mkdirs()
+            val target = cache.resolve("$sig.wav")
+            target.outputStream().buffered().use { out ->
+                out.write(wavHeader(total * 2))
+                out.write(ByteArray(2 * head))
+                for (s in samples) {
+                    val value = (s.coerceIn(-1f, 1f) * 32767).roundToInt()
+                    out.write(value)
+                    out.write(value shr 8)
                 }
-                cache.mkdirs()
-                val target = cache.resolve("$sig.wav")
-                target.outputStream().buffered().use { out ->
-                    out.write(wavHeader(total * 2))
-                    out.write(ByteArray(2 * head))
-                    for (s in samples) {
-                        val value = (s.coerceIn(-1f, 1f) * 32767).roundToInt()
-                        out.write(value)
-                        out.write(value shr 8)
-                    }
-                    out.write(ByteArray(2 * (total - head - samples.size)))
-                }
-                Clip(target, timed, (total * 1000L / RATE).toInt(), part, spectrum(samples)).also {
-                    renderedVoice = key
-                    clips[sig] = it
-                    if (clips.size > 80) clips.remove(clips.keys.first())
-                }
+                out.write(ByteArray(2 * (total - head - samples.size)))
+            }
+            Clip(target, timed, (total * 1000L / RATE).toInt(), part, spectrum(samples)).also {
+                renderedVoice = key
+                clips[sig] = it
+                if (clips.size > 80) clips.remove(clips.keys.first())
             }
         }
+    }
 
     suspend fun clear() = withContext(Dispatchers.IO) {
         lock.withLock {
             clips.clear()
             cache.listFiles()?.filter { it.extension in setOf("wav", "tmp") }?.forEach { check(it.delete()) }
-            context.cacheDir.listFiles()?.filter { it.extension in setOf("ogg", "asuf", "vpack", "part", "png") &&
-                it.name.substringBefore('.').matches(Regex("[0-9a-f]{64}")) }?.forEach { check(it.delete()) }
+            context.cacheDir.listFiles()?.filter {
+                it.extension in setOf("ogg", "asuf", "vpack", "part", "png") &&
+                    it.name.substringBefore('.').matches(Regex("[0-9a-f]{64}"))
+            }?.forEach { check(it.delete()) }
             engine?.release()
             engine = null
         }

@@ -2,9 +2,9 @@ package app.voxaglass
 
 import android.media.*
 import androidx.annotation.RequiresApi
+import kotlinx.coroutines.*
 import java.io.File
 import java.nio.ByteOrder
-import kotlinx.coroutines.*
 
 @RequiresApi(29)
 suspend fun encodeOpus(wav: File, out: File) {
@@ -54,5 +54,7 @@ suspend fun encodeOpus(wav: File, out: File) {
                 mux.stop()
             }
         }
-    } finally { mux.release() }
+    } finally {
+        mux.release()
+    }
 }

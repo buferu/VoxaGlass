@@ -20,17 +20,24 @@ data class CellChanges(
 fun Book.updateCells(ids: Set<String>, change: CellChanges): Book {
     require(ids.isNotEmpty())
     require(cells.count { it.id in ids } == ids.size)
-    return copy(cells = cells.map { cell ->
-        if (cell.id !in ids) return@map cell
-        val body = change.text ?: if (change.find.isEmpty()) cell.text
-            else cell.text.replace(change.find, change.replacement)
-        require(body.isNotBlank())
-        cell.copy(text = body, heading = change.heading ?: cell.heading, note = change.note ?: cell.note, voice = change.voice ?: cell.voice,
-            speed = change.speed ?: cell.speed, pause = change.after ?: cell.pause,
-            before = change.before ?: cell.before, pitch = change.pitch ?: cell.pitch,
-            gain = change.gain ?: cell.gain, muted = change.muted ?: cell.muted,
-            collapsed = change.collapsed ?: cell.collapsed)
-    }).validate()
+    return copy(
+        cells = cells.map { cell ->
+            if (cell.id !in ids) return@map cell
+            val body = change.text ?: if (change.find.isEmpty()) {
+                cell.text
+            } else {
+                cell.text.replace(change.find, change.replacement)
+            }
+            require(body.isNotBlank())
+            cell.copy(
+                text = body, heading = change.heading ?: cell.heading, note = change.note ?: cell.note, voice = change.voice ?: cell.voice,
+                speed = change.speed ?: cell.speed, pause = change.after ?: cell.pause,
+                before = change.before ?: cell.before, pitch = change.pitch ?: cell.pitch,
+                gain = change.gain ?: cell.gain, muted = change.muted ?: cell.muted,
+                collapsed = change.collapsed ?: cell.collapsed,
+            )
+        },
+    ).validate()
 }
 
 // A manual player choice replaces the current explicit role only, never the other speakers.

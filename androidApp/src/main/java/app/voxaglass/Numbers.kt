@@ -5,10 +5,14 @@ import java.time.LocalDate
 private val numeric = Regex("""(?<![\p{L}\d])(?:\d{1,2}\.\d{1,2}\.\d{4}|\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?(?:[ \u00a0]?[₽%])?)(?![\p{L}\d])""")
 private val ruMonths = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split(' ')
 private val enMonths = "January February March April May June July August September October November December".split(' ')
-private val ruOrdinals = ("нулевое первое второе третье четвёртое пятое шестое седьмое восьмое девятое десятое " +
-    "одиннадцатое двенадцатое тринадцатое четырнадцатое пятнадцатое шестнадцатое семнадцатое восемнадцатое девятнадцатое двадцатое").split(' ')
-private val enOrdinals = ("zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth " +
-    "fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth").split(' ')
+private val ruOrdinals = (
+    "нулевое первое второе третье четвёртое пятое шестое седьмое восьмое девятое десятое " +
+        "одиннадцатое двенадцатое тринадцатое четырнадцатое пятнадцатое шестнадцатое семнадцатое восемнадцатое девятнадцатое двадцатое"
+    ).split(' ')
+private val enOrdinals = (
+    "zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth " +
+        "fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth"
+    ).split(' ')
 
 private fun form(n: Long, one: String, few: String, many: String) = when {
     n % 100 in 11L..14L -> many
@@ -83,8 +87,16 @@ internal fun normalize(text: String, ru: Boolean): String {
         val tail = if (n % 100 in 1..19) n % 100 else n % 10
         val last = when {
             tail != 0 -> if (tail == 3) "третьего" else ruOrdinals[tail].dropLast(2) + "ого"
-            else -> mapOf(20 to "двадцатого", 30 to "тридцатого", 40 to "сорокового", 50 to "пятидесятого",
-                60 to "шестидесятого", 70 to "семидесятого", 80 to "восьмидесятого", 90 to "девяностого")[n % 100]
+            else -> mapOf(
+                20 to "двадцатого",
+                30 to "тридцатого",
+                40 to "сорокового",
+                50 to "пятидесятого",
+                60 to "шестидесятого",
+                70 to "семидесятого",
+                80 to "восьмидесятого",
+                90 to "девяностого",
+            )[n % 100]
                 ?: return cardinal(n.toLong())
         }
         val prefix = n - if (tail == 0) n % 100 else tail
@@ -95,8 +107,11 @@ internal fun normalize(text: String, ru: Boolean): String {
         if (raw.count { it == '.' } == 2) {
             val (day, month, y) = raw.split('.').map(String::toInt)
             if (runCatching { LocalDate.of(y, month, day) }.isFailure) return@replace match.value
-            return@replace if (ru) "${ordinal(day)} ${ruMonths[month - 1]} ${year(y)} года"
-                else "${enMonths[month - 1]} ${ordinal(day)} ${cardinal(y.toLong())}"
+            return@replace if (ru) {
+                "${ordinal(day)} ${ruMonths[month - 1]} ${year(y)} года"
+            } else {
+                "${enMonths[month - 1]} ${ordinal(day)} ${cardinal(y.toLong())}"
+            }
         }
         val parts = raw.trimEnd('%', '₽').split(',', '.')
         val integer = parts.first().toLongOrNull() ?: return@replace match.value
@@ -115,9 +130,20 @@ internal fun normalize(text: String, ru: Boolean): String {
             else -> whole + " запятая " + fraction.map { cardinal(it.digitToInt().toLong()) }.joinToString(" ")
         }
         number + when (raw.last()) {
-            '%' -> if (!ru) " percent" else if (fraction != null) " процента" else form(integer, " процент", " процента", " процентов")
-            '₽' -> if (!ru) (if (integer == 1L && fraction == null) " ruble" else " rubles")
-                else if (fraction != null) " рубля" else form(integer, " рубль", " рубля", " рублей")
+            '%' -> if (!ru) {
+                " percent"
+            } else if (fraction != null) {
+                " процента"
+            } else {
+                form(integer, " процент", " процента", " процентов")
+            }
+            '₽' -> if (!ru) {
+                (if (integer == 1L && fraction == null) " ruble" else " rubles")
+            } else if (fraction != null) {
+                " рубля"
+            } else {
+                form(integer, " рубль", " рубля", " рублей")
+            }
             else -> ""
         }
     }

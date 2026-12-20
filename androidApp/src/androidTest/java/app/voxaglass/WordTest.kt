@@ -72,18 +72,29 @@ class WordTest {
         compose.waitUntil(20000) { vm.audition.key == model.key && !vm.audition.buffering }
         compose.runOnIdle { vm.audition.stop() }
         if (androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("online") == "true") {
-            val candidate = if (!vm.hasVoice(model)) model else vm.collection.firstOrNull {
-                it.langCode == "ru" && !vm.hasVoice(it)
-            } ?: model
+            val candidate = if (!vm.hasVoice(model)) {
+                model
+            } else {
+                vm.collection.firstOrNull {
+                    it.langCode == "ru" && !vm.hasVoice(it)
+                } ?: model
+            }
             assertTrue(candidate.pack!!.url.startsWith("https://raw.githubusercontent.com/buferu/VoxaGlass/voice-assets/"))
             if (!vm.hasVoice(candidate)) {
-                if (candidate == model) compose.onNodeWithContentDescription("Скачать Апрель").performClick()
-                else compose.runOnIdle { vm.installVoice(candidate) }
+                if (candidate == model) {
+                    compose.onNodeWithContentDescription("Скачать Апрель").performClick()
+                } else {
+                    compose.runOnIdle { vm.installVoice(candidate) }
+                }
                 compose.waitUntil(180000) { vm.download.isEmpty() }
                 assertTrue(vm.message, vm.hasVoice(candidate))
             }
             val b = Book("Новая модель", listOf(Cell("Город просыпается.", voice = candidate.key)))
-            compose.runOnIdle { vm.books = listOf(b); vm.open(b); vm.play(b) }
+            compose.runOnIdle {
+                vm.books = listOf(b)
+                vm.open(b)
+                vm.play(b)
+            }
             compose.waitUntil(60000) { vm.time > 0 && vm.speech.renderedVoice == candidate.key }
             compose.runOnIdle { vm.stop() }
         }

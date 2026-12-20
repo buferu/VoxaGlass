@@ -3,14 +3,20 @@ package app.voxaglass
 import android.graphics.*
 import android.media.*
 import app.voxaglass.core.*
+import kotlinx.coroutines.*
 import java.io.File
 import java.nio.ByteBuffer
-import kotlinx.coroutines.*
 import kotlin.math.*
 
 enum class Format(val mime: String) {
-    WAV("audio/wav"), MP3("audio/mpeg"), M4A("audio/mp4"), MP4("video/mp4"),
-    SRT("application/x-subrip"), VTT("text/vtt"), ASUF("application/vnd.voxaglass.asuf"), MD("text/markdown")
+    WAV("audio/wav"),
+    MP3("audio/mpeg"),
+    M4A("audio/mp4"),
+    MP4("video/mp4"),
+    SRT("application/x-subrip"),
+    VTT("text/vtt"),
+    ASUF("application/vnd.voxaglass.asuf"),
+    MD("text/markdown"),
 }
 
 data class Video(val ratio: String = "9:16", val fps: Int = 60, val chroma: Boolean = false, val base: Int = 540) {
@@ -23,14 +29,22 @@ data class Video(val ratio: String = "9:16", val fps: Int = 60, val chroma: Bool
 }
 
 suspend fun renderFile(
-    dest: File, format: Format, book: Book, speech: Speech, voice: String, auto: Boolean, video: Video,
+    dest: File,
+    format: Format,
+    book: Book,
+    speech: Speech,
+    voice: String,
+    auto: Boolean,
+    video: Video,
     progress: (Int) -> Unit,
 ) = withContext(Dispatchers.IO) {
     when (format) {
         Format.ASUF -> ProjectArchive.write(book, dest.outputStream())
-        Format.MD -> dest.writeText("# " + book.title + "\n\n" + book.cells.joinToString("\n\n") {
-            (if (it.heading.isBlank()) "" else "## " + it.heading + "\n\n") + it.text
-        })
+        Format.MD -> dest.writeText(
+            "# " + book.title + "\n\n" + book.cells.joinToString("\n\n") {
+                (if (it.heading.isBlank()) "" else "## " + it.heading + "\n\n") + it.text
+            },
+        )
         else -> {
             val parts = book.segments(headings = speech.headings, pace = speech.pace)
             require(parts.isNotEmpty())
@@ -151,11 +165,14 @@ private suspend fun mux(dest: File, raw: File, cues: List<Cue>, spec: Video?, pr
                                     bytes += n
                                 }
                                 n
-                            } || moved
+                            } ||
+                                moved
                         }
                         if (v != null && captions != null) {
                             moved = v.feed(pts) { id ->
-                                if (pts >= duration) 0 else {
+                                if (pts >= duration) {
+                                    0
+                                } else {
                                     captions.write(requireNotNull(v.codec.getInputImage(id)), (pts / 1000).toInt())
                                     frame++
                                     val pct = (pts * 34 / duration).toInt()
@@ -163,9 +180,12 @@ private suspend fun mux(dest: File, raw: File, cues: List<Cue>, spec: Video?, pr
                                     last = pct
                                     spec.width * spec.height * 3 / 2
                                 }
-                            } || moved
+                            } ||
+                                moved
                         }
-                        if (moved) activeAt = System.nanoTime() else {
+                        if (moved) {
+                            activeAt = System.nanoTime()
+                        } else {
                             check(System.nanoTime() - activeAt < 30_000_000_000)
                             delay(2)
                         }
@@ -204,25 +224,29 @@ private class Captions(val spec: Video, val cues: List<Cue>) {
             canvas.drawPaint(p)
             p.shader = null
         }
-        if (current >= 0) for (row in -1..1) {
-            val text = cues.getOrNull(current + row)?.text ?: continue
-            p.color = if (row == 0) 0xff6bffb8.toInt() else 0xffacbed9.toInt()
-            if (spec.chroma) p.color = if (row == 0) Color.WHITE else Color.BLACK
-            p.textSize = if (row == 0) base else base * .62f
-            p.textSize *= min(1f, w * .88f / p.measureText(text))
-            canvas.drawText(text, w * .5f, h * .5f + base * 1.48f * row - (p.ascent() + p.descent()) / 2, p)
+        if (current >= 0) {
+            for (row in -1..1) {
+                val text = cues.getOrNull(current + row)?.text ?: continue
+                p.color = if (row == 0) 0xff6bffb8.toInt() else 0xffacbed9.toInt()
+                if (spec.chroma) p.color = if (row == 0) Color.WHITE else Color.BLACK
+                p.textSize = if (row == 0) base else base * .62f
+                p.textSize *= min(1f, w * .88f / p.measureText(text))
+                canvas.drawText(text, w * .5f, h * .5f + base * 1.48f * row - (p.ascent() + p.descent()) / 2, p)
+            }
         }
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-        for (y in 0 until h) for (x in 0 until w) {
-            val pixel = pixels[y * w + x]
-            val r = Color.red(pixel)
-            val g = Color.green(pixel)
-            val b = Color.blue(pixel)
-            planes[0][y * w + x] = (16 + ((66 * r + 129 * g + 25 * b + 128) shr 8)).toByte()
-            if (x % 2 + y % 2 == 0) {
-                val i = y / 2 * (w / 2) + x / 2
-                planes[1][i] = (128 + ((-38 * r - 74 * g + 112 * b + 128) shr 8)).toByte()
-                planes[2][i] = (128 + ((112 * r - 94 * g - 18 * b + 128) shr 8)).toByte()
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val pixel = pixels[y * w + x]
+                val r = Color.red(pixel)
+                val g = Color.green(pixel)
+                val b = Color.blue(pixel)
+                planes[0][y * w + x] = (16 + ((66 * r + 129 * g + 25 * b + 128) shr 8)).toByte()
+                if (x % 2 + y % 2 == 0) {
+                    val i = y / 2 * (w / 2) + x / 2
+                    planes[1][i] = (128 + ((-38 * r - 74 * g + 112 * b + 128) shr 8)).toByte()
+                    planes[2][i] = (128 + ((112 * r - 94 * g - 18 * b + 128) shr 8)).toByte()
+                }
             }
         }
     }

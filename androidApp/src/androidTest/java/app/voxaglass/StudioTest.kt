@@ -5,10 +5,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import app.voxaglass.core.*
-import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
 
 class StudioTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -70,7 +70,12 @@ class StudioTest {
                     scenario.onActivity { vm.configure() }
                     instrumentation.waitForIdleSync()
                     // Allow a cold activity to present the first frame before the picker capture.
-                    Thread.sleep(when (name) { "language", "player", "catalog" -> 3200L; else -> 1500L })
+                    Thread.sleep(
+                        when (name) {
+                            "language", "player", "catalog" -> 3200L
+                            else -> 1500L
+                        },
+                    )
                     val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
                     output.resolve("$variant-$name.png").outputStream().use {
                         check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
@@ -92,21 +97,44 @@ class StudioTest {
                 capture("notebooks") { stage = 4 }
                 capture("cells") { tab = 1 }
                 capture("selection") { selection = sample.cells.take(2).map { it.id }.toSet() }
-                capture("text") { selection = emptySet(); books = listOf(sample.copy(continuous = true)) }
+                capture("text") {
+                    selection = emptySet()
+                    books = listOf(sample.copy(continuous = true))
+                }
                 capture("player") { sheet = Sheet.Player }
-                capture("export") { sheet = Sheet.Export; format = Format.MP4 }
-                capture("catalog") { sheet = Sheet.None; tab = 2 }
+                capture("export") {
+                    sheet = Sheet.Export
+                    format = Format.MP4
+                }
+                capture("catalog") {
+                    sheet = Sheet.None
+                    tab = 2
+                }
                 capture("settings") { tab = 3 }
                 capture("themes") { sheet = Sheet.Themes }
                 capture("rehearsal") { sheet = Sheet.Rehearse }
                 capture("speed") { sheet = Sheet.Speed }
                 capture("sound") { sheet = Sheet.Sound }
-                capture("archive") { sheet = Sheet.Export; format = Format.ASUF }
-                capture("search") { sheet = Sheet.None; tab = 1; finding = true }
-                capture("edit") { finding = false; sheet = Sheet.Edit }
+                capture("archive") {
+                    sheet = Sheet.Export
+                    format = Format.ASUF
+                }
+                capture("search") {
+                    sheet = Sheet.None
+                    tab = 1
+                    finding = true
+                }
+                capture("edit") {
+                    finding = false
+                    sheet = Sheet.Edit
+                }
                 capture("voice") { sheet = Sheet.Voice }
                 capture("filters") { filterOpen = true }
-                capture("batch") { filterOpen = false; selection = sample.cells.map { it.id }.toSet(); sheet = Sheet.Batch }
+                capture("batch") {
+                    filterOpen = false
+                    selection = sample.cells.map { it.id }.toSet()
+                    sheet = Sheet.Batch
+                }
             }
         }
     }

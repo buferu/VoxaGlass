@@ -16,13 +16,24 @@ data class Optics(
     val glow: Float = 1f,
 ) {
     init {
-        require(hue in -1f..360f && warmth in -1f..1f && bend in 0f..2f && fringe in 0f..2f &&
-            shine in 0f..2f && glow in 0f..2f)
+        require(
+            hue in -1f..360f &&
+                warmth in -1f..1f &&
+                bend in 0f..2f &&
+                fringe in 0f..2f &&
+                shine in 0f..2f &&
+                glow in 0f..2f,
+        )
     }
 
     fun tune(base: Palette): Palette {
-        val accent = if (hue < 0f) base.accent else if (base.light) Color.hsv(hue, .92f, .37f)
-            else Color.hsv(hue, .34f, 1f)
+        val accent = if (hue < 0f) {
+            base.accent
+        } else if (base.light) {
+            Color.hsv(hue, .92f, .37f)
+        } else {
+            Color.hsv(hue, .34f, 1f)
+        }
         val tint = if (warmth >= 0f) Color(0xffc47532) else Color(0xff3377ca)
         return base.copy(accent = accent, bg = lerp(base.bg, tint, kotlin.math.abs(warmth) * .075f))
     }
@@ -41,8 +52,12 @@ fun Studio.ThemeStudio() {
         PrecisionSettingControl(optics.hue, { optics = optics.copy(hue = it) }, valueRange = -1f..360f, default = -1f, onValueChangeFinished = ::persist)
         Txt(t("Tint warmth", "Теплота стекла"))
         PrecisionSettingControl(optics.warmth, { optics = optics.copy(warmth = it) }, valueRange = -1f..1f, onValueChangeFinished = ::persist)
-        listOf(t("Refraction","Преломление"), t("Edge dispersion","Дисперсия"), t("Specular light","Блики"),
-            t("Background light","Подсветка фона")).forEachIndexed { index, label ->
+        listOf(
+            t("Refraction", "Преломление"),
+            t("Edge dispersion", "Дисперсия"),
+            t("Specular light", "Блики"),
+            t("Background light", "Подсветка фона"),
+        ).forEachIndexed { index, label ->
             Txt(label)
             PrecisionSettingControl(listOf(optics.bend, optics.fringe, optics.shine, optics.glow)[index], {
                 optics = when (index) {
@@ -60,7 +75,9 @@ fun Studio.ThemeStudio() {
                 persist()
                 name = ""
                 expanded = false
-            } else message = t("Enter a name", "Введите название")
+            } else {
+                message = t("Enter a name", "Введите название")
+            }
         }
     }
     recipes.forEach { saved ->

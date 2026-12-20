@@ -89,34 +89,48 @@ fun Studio.TagsDialog() {
     val ids = if (filtering) filter.chosen else d.links[target].orEmpty()
     var edit by remember(target) { mutableStateOf<Label?>(null) }
     val item = edit
-    fun close() { org.subject = "" }
-    AlertDialog(onDismissRequest = ::close, containerColor = colors.bg,
-        title = { Txt(t("Tags","Метки"), 21, bold = true) },
+    fun close() {
+        org.subject = ""
+    }
+    AlertDialog(
+        onDismissRequest = ::close,
+        containerColor = colors.bg,
+        title = { Txt(t("Tags", "Метки"), 21, bold = true) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (item != null) {
-                    Field(item.name, t("Name","Название")) { edit = item.copy(name = it.take(50)) }
+                    Field(item.name, t("Name", "Название")) { edit = item.copy(name = it.take(50)) }
                     Strip { symbols.forEachIndexed { i, icon -> Pill(icon, item.icon == i) { edit = item.copy(icon = i) } } }
                     Strip {
                         hues.forEachIndexed { i, hue ->
-                            Tool(if (i == item.hue) Glyph.Tick else Glyph.Tag, t("Color ","Цвет ") + (i + 1),
-                                Color.hsv(hue, .65f, if (colors.light) .55f else 1f)) { edit = item.copy(hue = i) }
+                            Tool(
+                                if (i == item.hue) Glyph.Tick else Glyph.Tag,
+                                t("Color ", "Цвет ") + (i + 1),
+                                Color.hsv(hue, .65f, if (colors.light) .55f else 1f),
+                            ) { edit = item.copy(hue = i) }
                         }
                     }
-                    if (d.labels.any { it.id == item.id }) RowAction(t("Delete tag","Удалить метку"), danger = true) {
-                        org.save(d.copy(labels = d.labels.filterNot { it.id == item.id }, links = d.links.mapValues { it.value - item.id }))
-                        org.filters = org.filters.mapValues { it.value.copy(chosen = it.value.chosen - item.id) }
-                        edit = null
+                    if (d.labels.any { it.id == item.id }) {
+                        RowAction(t("Delete tag", "Удалить метку"), danger = true) {
+                            org.save(d.copy(labels = d.labels.filterNot { it.id == item.id }, links = d.links.mapValues { it.value - item.id }))
+                            org.filters = org.filters.mapValues { it.value.copy(chosen = it.value.chosen - item.id) }
+                            edit = null
+                        }
                     }
                 } else {
-                    if (filtering) SwitchRow(t("Require all tags","Все метки сразу"), filter.all) {
-                        org.filters = org.filters + (target to filter.copy(all = it))
+                    if (filtering) {
+                        SwitchRow(t("Require all tags", "Все метки сразу"), filter.all) {
+                            org.filters = org.filters + (target to filter.copy(all = it))
+                        }
                     }
                     if (target.startsWith("voice:")) {
                         val key = target.substringAfter(':')
-                        SwitchRow(t("Favorite","Избранное"), key in d.favorites) { org.save(d.copy(favorites = d.favorites.flip(key))) }
+                        SwitchRow(t("Favorite", "Избранное"), key in d.favorites) { org.save(d.copy(favorites = d.favorites.flip(key))) }
                         collection.find { it.key == key && it.model !in voices.map { base -> base.model } && hasVoice(it) }?.let { v ->
-                            RowAction(t("Remove model","Удалить модель"), danger = true) { close(); removeVoice(v) }
+                            RowAction(t("Remove model", "Удалить модель"), danger = true) {
+                                close()
+                                removeVoice(v)
+                            }
                         }
                     }
                     d.labels.forEach { tag ->
@@ -125,24 +139,32 @@ fun Studio.TagsDialog() {
                             Box(Modifier.weight(1f)) {
                                 RowAction(tag.name, if (tag.id in ids) "✓" else "") {
                                     val next = ids.flip(tag.id)
-                                    if (filtering) org.filters = org.filters + (target to filter.copy(chosen = next))
-                                    else org.save(d.copy(links = d.links + (target to next)))
+                                    if (filtering) {
+                                        org.filters = org.filters + (target to filter.copy(chosen = next))
+                                    } else {
+                                        org.save(d.copy(links = d.links + (target to next)))
+                                    }
                                 }
                             }
-                            Tool(Glyph.Edit, t("Edit","Изменить")) { edit = tag }
+                            Tool(Glyph.Edit, t("Edit", "Изменить")) { edit = tag }
                         }
                     }
-                    RowAction(t("New tag","Новая метка"), icon = Glyph.Add) { edit = Label("") }
-                    if (filtering) RowAction(t("Clear filter","Сбросить фильтр")) { org.filters = org.filters - target }
+                    RowAction(t("New tag", "Новая метка"), icon = Glyph.Add) { edit = Label("") }
+                    if (filtering) RowAction(t("Clear filter", "Сбросить фильтр")) { org.filters = org.filters - target }
                 }
             }
         },
-        confirmButton = { Pill(if (item == null) t("Done","Готово") else s(R.string.save), true) {
-            if (item == null) close() else if (item.name.isNotBlank()) {
-                org.save(d.copy(labels = d.labels.filterNot { it.id == item.id } + item.copy(name = item.name.trim())))
-                edit = null
+        confirmButton = {
+            Pill(if (item == null) t("Done", "Готово") else s(R.string.save), true) {
+                if (item == null) {
+                    close()
+                } else if (item.name.isNotBlank()) {
+                    org.save(d.copy(labels = d.labels.filterNot { it.id == item.id } + item.copy(name = item.name.trim())))
+                    edit = null
+                }
             }
-        } })
+        },
+    )
 }
 
 @Composable
@@ -152,26 +174,40 @@ fun Studio.OrderBar(target: String, options: List<String>, index: Int, reverse: 
         TagButton(target)
         Pill(options[index] + if (reverse) " ↓" else " ↑", compact = true) { open = true }
     }
-    if (open) AlertDialog(onDismissRequest = { open = false }, containerColor = colors.bg,
-        title = { Txt(t("Sort", "Порядок"), 20, bold = true) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                SwitchRow(t("Reverse order","Обратный порядок"), reverse) { change(index, it) }
-                options.forEachIndexed { i, text ->
-                    RowAction(text, if (index == i) "✓" else "") { change(i, reverse); open = false }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            containerColor = colors.bg,
+            title = { Txt(t("Sort", "Порядок"), 20, bold = true) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SwitchRow(t("Reverse order", "Обратный порядок"), reverse) { change(index, it) }
+                    options.forEachIndexed { i, text ->
+                        RowAction(text, if (index == i) "✓" else "") {
+                            change(i, reverse)
+                            open = false
+                        }
+                    }
                 }
-            }
-        }, confirmButton = { Pill(t("Done","Готово")) { open = false } })
+            },
+            confirmButton = { Pill(t("Done", "Готово")) { open = false } },
+        )
+    }
 }
 
 fun String.searches(query: String): Boolean {
     if (query.isBlank() || contains(query, true)) return true
-    val haystack = lowercase().replace('ё','е')
-    return query.lowercase().replace('ё','е').split(' ').all { needle ->
-        if (haystack.contains(needle)) true else if (needle.length !in 4..50) false
-        else haystack.splitToSequence(' ', '\n', '-').any { word ->
-            val n = needle.length
-            word.length >= n && (0 until n).count { word[it] != needle[it] } <= 1
+    val haystack = lowercase().replace('ё', 'е')
+    return query.lowercase().replace('ё', 'е').split(' ').all { needle ->
+        if (haystack.contains(needle)) {
+            true
+        } else if (needle.length !in 4..50) {
+            false
+        } else {
+            haystack.splitToSequence(' ', '\n', '-').any { word ->
+                val n = needle.length
+                word.length >= n && (0 until n).count { word[it] != needle[it] } <= 1
+            }
         }
     }
 }

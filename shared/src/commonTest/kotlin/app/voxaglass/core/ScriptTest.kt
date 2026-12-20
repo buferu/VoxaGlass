@@ -24,8 +24,10 @@ class ScriptTest {
 
     @Test
     fun russianCount() {
-        assertEquals(listOf("1 ячейка", "2 ячейки", "5 ячеек", "11 ячеек", "14 ячеек", "21 ячейка"),
-            listOf(1, 2, 5, 11, 14, 21).map { cellCount(it, true) })
+        assertEquals(
+            listOf("1 ячейка", "2 ячейки", "5 ячеек", "11 ячеек", "14 ячеек", "21 ячейка"),
+            listOf(1, 2, 5, 11, 14, 21).map { cellCount(it, true) },
+        )
         assertEquals("1 cell", cellCount(1, false))
     }
 

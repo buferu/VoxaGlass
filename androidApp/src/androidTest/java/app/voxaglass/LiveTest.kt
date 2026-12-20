@@ -7,13 +7,13 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.voxaglass.core.*
-import java.io.File
-import java.net.Socket
-import java.net.URL
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
+import java.net.Socket
+import java.net.URL
 
 class LiveTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
@@ -67,18 +67,46 @@ class LiveTest {
 
     @Test fun languageAndCatalogFixture() {
         val values = listOf("50 000", "50 000 ₽", "1 250 000", "20.12.2026", "3,14", "15%")
-        val expectedRu = listOf("пятьдесят тысяч", "пятьдесят тысяч рублей", "один миллион двести пятьдесят тысяч",
-            "двадцатое декабря две тысячи двадцать шестого года", "три целых четырнадцать сотых", "пятнадцать процентов")
-        val expectedEn = listOf("fifty thousand", "fifty thousand rubles", "one million two hundred fifty thousand",
-            "December twentieth two thousand twenty-six", "three point one four", "fifteen percent")
+        val expectedRu = listOf(
+            "пятьдесят тысяч",
+            "пятьдесят тысяч рублей",
+            "один миллион двести пятьдесят тысяч",
+            "двадцатое декабря две тысячи двадцать шестого года",
+            "три целых четырнадцать сотых",
+            "пятнадцать процентов",
+        )
+        val expectedEn = listOf(
+            "fifty thousand",
+            "fifty thousand rubles",
+            "one million two hundred fifty thousand",
+            "December twentieth two thousand twenty-six",
+            "three point one four",
+            "fifteen percent",
+        )
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val folder = File(context.getExternalFilesDir(null), "qa").apply { mkdirs() }
-        val cfg = NotebookSettings(Sound(List(10) { it - 5 }, clarity = true),
+        val cfg = NotebookSettings(
+            Sound(List(10) { it - 5 }, clarity = true),
             Pacing(shadow = true, repeatMs = 1700, gaps = List(8) { it * 85 }), "ru_RU-dmitri", false, true,
-            2, 21.5f, 1.55f, 4, mapOf("DSP" to "ди эс пи"), 1.37f, Optics(132f), Publication("Studio", language = "ru"))
-        val book = Book("Проверка дикции", listOf(Cell("Город просыпается. Слышен звон трамвая.", heading = "Утро",
-            pause = 425, pitch = 1.5f, gain = 2.5f, pan = .4f), Cell("До эфира осталось 15%.", note = "Тише.")),
-            rules = cfg.dictionary, speed = cfg.speed, snapshot = codec.encodeToString(cfg))
+            2, 21.5f, 1.55f, 4, mapOf("DSP" to "ди эс пи"), 1.37f, Optics(132f), Publication("Studio", language = "ru"),
+        )
+        val book = Book(
+            "Проверка дикции",
+            listOf(
+                Cell(
+                    "Город просыпается. Слышен звон трамвая.",
+                    heading = "Утро",
+                    pause = 425,
+                    pitch = 1.5f,
+                    gain = 2.5f,
+                    pan = .4f,
+                ),
+                Cell("До эфира осталось 15%.", note = "Тише."),
+            ),
+            rules = cfg.dictionary,
+            speed = cfg.speed,
+            snapshot = codec.encodeToString(cfg),
+        )
         val file = folder.resolve("rehearsal.asuf")
         ProjectArchive.write(book, file.outputStream())
         assertEquals(book, ProjectArchive.read(file.inputStream()))

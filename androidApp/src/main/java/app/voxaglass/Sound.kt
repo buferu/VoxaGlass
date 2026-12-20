@@ -66,16 +66,18 @@ fun spectrum(samples: FloatArray): List<List<Float>> {
         }
         var span = 2
         while (span <= n) {
-            for (k in 0 until n step span) for (j in 0 until span / 2) {
-                val p = k + j
-                val q = p + span / 2
-                val twiddle = j * n / span
-                val r = re[q] * cosines[twiddle] - im[q] * sines[twiddle]
-                val i = re[q] * sines[twiddle] + im[q] * cosines[twiddle]
-                re[q] = re[p] - r
-                im[q] = im[p] - i
-                re[p] += r
-                im[p] += i
+            for (k in 0 until n step span) {
+                for (j in 0 until span / 2) {
+                    val p = k + j
+                    val q = p + span / 2
+                    val twiddle = j * n / span
+                    val r = re[q] * cosines[twiddle] - im[q] * sines[twiddle]
+                    val i = re[q] * sines[twiddle] + im[q] * cosines[twiddle]
+                    re[q] = re[p] - r
+                    im[q] = im[p] - i
+                    re[p] += r
+                    im[p] += i
+                }
             }
             span *= 2
         }

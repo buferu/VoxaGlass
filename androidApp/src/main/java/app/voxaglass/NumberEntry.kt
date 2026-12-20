@@ -8,8 +8,12 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun Studio.NumberEntry(
-    initial: Float, range: ClosedFloatingPointRange<Float>, whole: Boolean,
-    close: () -> Unit, even: Boolean = false, apply: (Float) -> Unit,
+    initial: Float,
+    range: ClosedFloatingPointRange<Float>,
+    whole: Boolean,
+    close: () -> Unit,
+    even: Boolean = false,
+    apply: (Float) -> Unit,
 ) {
     fun format(value: Float) = if (whole) value.toInt().toString() else value.toString()
     var raw by rememberSaveable { mutableStateOf(format(initial)) }
@@ -19,7 +23,8 @@ fun Studio.NumberEntry(
     val label = format(range.start) + " – " + format(range.endInclusive) +
         if (even) t(" · even only", " · только чётные") else ""
     AlertDialog(
-        onDismissRequest = close, containerColor = colors.bg,
+        onDismissRequest = close,
+        containerColor = colors.bg,
         title = { Txt(t("Exact value", "Точное значение"), 20, bold = true) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -29,8 +34,13 @@ fun Studio.NumberEntry(
             }
         },
         dismissButton = { Pill(t("Cancel", "Отмена")) { close() } },
-        confirmButton = { Pill(t("Apply", "Применить"), number != null) {
-            if (number != null) { apply(number); close() }
-        } },
+        confirmButton = {
+            Pill(t("Apply", "Применить"), number != null) {
+                if (number != null) {
+                    apply(number)
+                    close()
+                }
+            }
+        },
     )
 }

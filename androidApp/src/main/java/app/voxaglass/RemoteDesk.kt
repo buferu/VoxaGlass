@@ -1,28 +1,30 @@
 package app.voxaglass
 
-import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import app.voxaglass.core.codec
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
 import java.net.Inet4Address
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.UUID
-import kotlinx.coroutines.*
-import kotlinx.serialization.json.*
 
 /** Opt-in LAN session. The capability lives only in the fragment and a custom request header. */
 class RemoteDesk(private val studio: Studio, private val binding: String) : AutoCloseable {
     private val secret = UUID.randomUUID().toString().replace("-", "")
     private val jobs = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     @Volatile private var running: ServerSocket? = null
 
     suspend fun start(): String = withContext(Dispatchers.IO) {
         val cm = studio.app.getSystemService(ConnectivityManager::class.java)
         val network = requireNotNull(cm.activeNetwork)
         val caps = requireNotNull(cm.getNetworkCapabilities(network))
-        require(caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+        require(
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+        )
         val addr = requireNotNull(cm.getLinkProperties(network)).linkAddresses.map { it.address }
             .first { it is Inet4Address && it.isSiteLocalAddress }
         val server = ServerSocket(0, 4, addr)
@@ -34,7 +36,9 @@ class RemoteDesk(private val studio: Studio, private val binding: String) : Auto
                     val client = server.accept()
                     client.use { runCatching { request(it) } }
                 }
-            } finally { server.close() }
+            } finally {
+                server.close()
+            }
         }
         "http://${addr.hostAddress}:${server.localPort}/#$secret"
     }
@@ -61,7 +65,8 @@ class RemoteDesk(private val studio: Studio, private val binding: String) : Auto
         require(headers["host"] == host)
         val body = when {
             path.take(2) == listOf("GET", "/") -> studio.app.assets.open("desk.html").bufferedReader().use { it.readText() }
-            path.take(2) == listOf("POST", "/cue") && headers["x-session"] == secret &&
+            path.take(2) == listOf("POST", "/cue") &&
+                headers["x-session"] == secret &&
                 headers["origin"] == "http://$host" -> {
                 val bytes = ByteArray(requireNotNull(headers["content-length"]?.toIntOrNull()).also { require(it in 1..4096) })
                 java.io.DataInputStream(input).readFully(bytes)
@@ -72,8 +77,12 @@ class RemoteDesk(private val studio: Studio, private val binding: String) : Auto
         }.toByteArray()
         val type = if (path.first() == "GET") "text/html" else "application/json"
         socket.getOutputStream().apply {
-            write(("HTTP/1.1 200 OK\r\nConnection: close\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\n" +
-                "Content-Type: $type; charset=utf-8\r\nContent-Length: ${body.size}\r\n\r\n").toByteArray())
+            write(
+                (
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\n" +
+                        "Content-Type: $type; charset=utf-8\r\nContent-Length: ${body.size}\r\n\r\n"
+                    ).toByteArray(),
+            )
             write(body)
             flush()
         }
@@ -104,15 +113,20 @@ class RemoteDesk(private val studio: Studio, private val binding: String) : Auto
             if (op == "load") {
                 put("title", b.title)
                 put("ru", ru)
-                put("cells", buildJsonArray {
-                    b.cells.forEach { c ->
-                        add(buildJsonObject {
-                            put("title", c.heading)
-                            put("text", c.text)
-                            put("words", buildJsonArray { c.words.forEach { add(it.start) } })
-                        })
-                    }
-                })
+                put(
+                    "cells",
+                    buildJsonArray {
+                        b.cells.forEach { c ->
+                            add(
+                                buildJsonObject {
+                                    put("title", c.heading)
+                                    put("text", c.text)
+                                    put("words", buildJsonArray { c.words.forEach { add(it.start) } })
+                                },
+                            )
+                        }
+                    },
+                )
             }
         }.toString()
     }

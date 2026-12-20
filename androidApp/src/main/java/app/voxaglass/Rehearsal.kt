@@ -1,8 +1,8 @@
 package app.voxaglass
 
+import kotlinx.serialization.Serializable
 import java.io.File
 import kotlin.math.*
-import kotlinx.serialization.Serializable
 
 @Serializable
 data class Pacing(
@@ -61,8 +61,14 @@ fun ultraClarity(samples: FloatArray) {
         val p = a + 1
         val m = a - 1
         val x = cos(w)
-        samples.filter(a * (p + m*x + k), -2*a*(m + p*x), a * (p + m*x - k),
-            p - m*x + k, 2*(m - p*x), p - m*x - k)
+        samples.filter(
+            a * (p + m * x + k),
+            -2 * a * (m + p * x),
+            a * (p + m * x - k),
+            p - m * x + k,
+            2 * (m - p * x),
+            p - m * x - k,
+        )
     }
     var env = 0f
     for (i in samples.indices) {
@@ -75,7 +81,13 @@ fun ultraClarity(samples: FloatArray) {
 
 // Sherpa emits mono PCM. Route only the player copy, never the device mixer.
 fun Clip.forEar(pace: Pacing, pan: Float): Clip {
-    val balance = if (pace.ear != 0) pace.ear.toFloat() else if (pace.mono) 0f else pan
+    val balance = if (pace.ear != 0) {
+        pace.ear.toFloat()
+    } else if (pace.mono) {
+        0f
+    } else {
+        pan
+    }
     if (balance == 0f) return this
     val target = File(file.parentFile, file.nameWithoutExtension + "_$balance.wav")
     if (!target.isFile) {
@@ -101,7 +113,9 @@ fun Clip.forEar(pace: Pacing, pan: Float): Clip {
                 }
             }
             check(temp.renameTo(target))
-        } finally { temp.delete() }
+        } finally {
+            temp.delete()
+        }
     }
     return copy(file = target)
 }

@@ -1,11 +1,11 @@
 package app.voxaglass
 
 import app.voxaglass.core.*
-import java.io.ByteArrayOutputStream
-import kotlin.math.*
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import kotlin.math.*
 
 class RehearsalTest {
     @Test fun pacedWordBoundariesAndManualTrigger() {
@@ -44,10 +44,17 @@ class RehearsalTest {
     }
 
     private fun rehearsalBook(): Book {
-        val settings = NotebookSettings(Sound(List(10) { it - 5 }, clarity = true),
+        val settings = NotebookSettings(
+            Sound(List(10) { it - 5 }, clarity = true),
             Pacing(shadow = true, gaps = List(8) { it * 140 }), "ru_RU-dmitri", false, true, 2, 21.5f,
-            1.55f, 4, mapOf("DSP" to "ди эс пи"), 1.37f, Optics(132f), Publication("Studio", language = "ru"))
-        return Book("Репетиция", listOf(Cell("Свет. Камера.", pause = 425, gain = 2.5f, pan = .4f)),
-            rules = settings.dictionary, speed = settings.speed, snapshot = codec.encodeToString(settings))
+            1.55f, 4, mapOf("DSP" to "ди эс пи"), 1.37f, Optics(132f), Publication("Studio", language = "ru"),
+        )
+        return Book(
+            "Репетиция",
+            listOf(Cell("Свет. Камера.", pause = 425, gain = 2.5f, pan = .4f)),
+            rules = settings.dictionary,
+            speed = settings.speed,
+            snapshot = codec.encodeToString(settings),
+        )
     }
 }

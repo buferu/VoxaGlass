@@ -49,23 +49,43 @@ fun Studio.ReadingControls(b: Book) {
     var position by remember(index) { mutableFloatStateOf(index.toFloat()) }
     if (b.cells.size > 1) {
         Txt(t("Go to cell", "Перейти к ячейке") + "   " + (position.roundToInt() + 1) + " / " + b.cells.size)
-        PrecisionSettingControl(position, { position = it }, whole = true, offset = 1, valueRange = 0f..b.cells.lastIndex.toFloat(),
-            onValueChangeFinished = { play(b, position.roundToInt()); sheet = Sheet.None })
+        PrecisionSettingControl(
+            position,
+            { position = it },
+            whole = true,
+            offset = 1,
+            valueRange = 0f..b.cells.lastIndex.toFloat(),
+            onValueChangeFinished = {
+                play(b, position.roundToInt())
+                sheet = Sheet.None
+            },
+        )
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Txt(t("Text size", "Размер текста") + "   " + size, mod = Modifier.weight(1f))
         var exactSize by remember { mutableStateOf(false) }
         Tool(Glyph.Edit, t("Text size", "Размер текста")) { exactSize = true }
-        if (exactSize) NumberEntry(size.toFloat(), 16f..48f, false, { exactSize = false }) {
-            size = it
-            persist()
+        if (exactSize) {
+            NumberEntry(size.toFloat(), 16f..48f, false, { exactSize = false }) {
+                size = it
+                persist()
+            }
         }
         for (delta in listOf(-2, 2)) {
-            Pill(if (delta > 0) "A+" else "A−") { size = (size + delta).coerceIn(16f, 48f); persist() }
+            Pill(if (delta > 0) "A+" else "A−") {
+                size = (size + delta).coerceIn(16f, 48f)
+                persist()
+            }
         }
     }
-    RowAction(t("Focus", "Без панелей"), icon = Glyph.Expand) { zen = true; sheet = Sheet.None }
+    RowAction(t("Focus", "Без панелей"), icon = Glyph.Expand) {
+        zen = true
+        sheet = Sheet.None
+    }
 }
 
 fun Studio.startSelection(b: Book, at: Int = index) {
@@ -80,8 +100,11 @@ fun Studio.SelectableCell(c: Cell, i: Int) {
     Glass(Modifier.fillMaxWidth().semantics { selected = checked }, picked = checked, action = {
         selection = if (checked) selection - c.id else selection + c.id
     }) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             IconArt(if (checked) Glyph.Tick else Glyph.Add, if (checked) colors.accent else colors.sub)
             Column(Modifier.weight(1f)) {
                 if (c.heading.isNotBlank()) Txt(c.heading, 14, colors.accent, true)
@@ -107,14 +130,22 @@ fun Studio.Milliseconds(label: String, value: Int, onValue: (Int) -> Unit) {
         Field(raw, "0", Modifier.weight(1f), numeric = true) { input ->
             if (input.length <= 5 && input.all { it in '0'..'9' }) {
                 val n = input.toIntOrNull() ?: 0
-                if (n <= 60000) { raw = input; onValue(n) }
+                if (n <= 60000) {
+                    raw = input
+                    onValue(n)
+                }
             }
         }
         Pill("+50") { set(value + 50) }
     }
     // The first half covers short speech pauses, the second reaches one minute.
-    PrecisionSettingControl(value.toFloat(), { set(it.roundToInt()) }, valueRange = 0f..60000f, whole = true,
-        default = if (label.endsWith("after") || label.endsWith("после")) 350f else 0f)
+    PrecisionSettingControl(
+        value.toFloat(),
+        { set(it.roundToInt()) },
+        valueRange = 0f..60000f,
+        whole = true,
+        default = if (label.endsWith("after") || label.endsWith("после")) 350f else 0f,
+    )
     Strip { for (ms in listOf(0, 250, 500, 1000, 2000, 5000)) Pill(ms.toString(), value == ms, compact = true) { set(ms) } }
 }
 
@@ -136,6 +167,7 @@ fun Studio.BatchEditor(b: Book) {
     var heading by rememberSaveable { mutableStateOf(base.heading) }
 
     fun enabled(bit: Int) = (fields and (1 shl bit)) != 0
+
     @Composable fun Property(bit: Int, title: String, options: @Composable () -> Unit) {
         val on = enabled(bit)
         RowAction(title, if (on) "✓" else "+") { fields = fields xor (1 shl bit) }
@@ -144,7 +176,10 @@ fun Studio.BatchEditor(b: Book) {
     Txt(t("Only enabled fields will change.", "Изменятся только отмеченные параметры."), 14, colors.sub)
     @Composable fun ApplyChanges() {
         Action(t("Apply", "Применить") + " · " + selection.size) {
-            if (fields == 0) { message = t("Pick a field", "Выберите параметр"); return@Action }
+            if (fields == 0) {
+                message = t("Pick a field", "Выберите параметр")
+                return@Action
+            }
             val patch = CellChanges(
                 heading = heading.takeIf { enabled(10) },
                 before = before.takeIf { enabled(0) }, after = after.takeIf { enabled(1) },
