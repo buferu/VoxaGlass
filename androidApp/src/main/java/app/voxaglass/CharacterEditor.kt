@@ -4,18 +4,19 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -35,6 +36,7 @@ fun Studio.CharacterEditor(v: Voice) {
     var zoom by remember(picture) { mutableFloatStateOf(1f) }
     var x by remember(picture) { mutableFloatStateOf(.5f) }
     var y by remember(picture) { mutableFloatStateOf(.5f) }
+    var gallery by remember { mutableStateOf(false) }
     var seed by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
@@ -88,12 +90,11 @@ fun Studio.CharacterEditor(v: Voice) {
             close()
         }
     }
-    AlertDialog(
+    StudioDialog(
         onDismissRequest = { if (!busy) close() },
-        containerColor = colors.bg,
         title = { Txt(t(v.en, v.ru), 21, bold = true) },
         text = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(contentPadding = PaddingValues(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (f != null) {
                     item {
                         SwitchRow(t("Only in ", "Только в ") + f.name, local) {
@@ -118,7 +119,7 @@ fun Studio.CharacterEditor(v: Voice) {
                                 drawImage(bitmap, IntOffset(left, top), IntSize(side, side), IntOffset.Zero, IntSize(size.width.toInt(), size.height.toInt()))
                             }
                         }
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
                             RowAction(t("Upload", "Загрузить"), icon = Glyph.Add) { if (!busy) picker.launch("image/*") }
                             RowAction(t("Remix", "Вариация"), icon = Glyph.Wave) {
                                 work {
@@ -135,12 +136,18 @@ fun Studio.CharacterEditor(v: Voice) {
                         PrecisionSettingControl(x, { x = it }, default = .5f)
                         PrecisionSettingControl(y, { y = it }, default = .5f)
                     }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(collection, key = { it.key }) { option ->
+                }
+                item {
+                    RowAction(t("Portrait gallery", "Галерея портретов"), if (gallery) t("Hide", "Свернуть") else collection.size.toString(), Glyph.Down) { gallery = !gallery }
+                    ActionGroup {
+                        val art = draft.art.ifBlank { key }
+                        val sorted = collection.sortedByDescending { it.key == art }
+                        for (option in if (gallery) sorted else sorted.take(4)) {
+                            val ring = if (art == option.key && picture == null) Modifier.border(2.dp, colors.accent, CircleShape) else Modifier
                             Portrait(
                                 option,
-                                50,
-                                Modifier.clip(CircleShape).clickable {
+                                52,
+                                ring.padding(4.dp).clip(CircleShape).semantics { contentDescription = label(option) }.clickable {
                                     picture = null
                                     draft = draft.copy(art = option.key)
                                 },
@@ -152,7 +159,7 @@ fun Studio.CharacterEditor(v: Voice) {
                 item { Field(draft.alias, t("Display name", "Псевдоним")) { draft = draft.copy(alias = it.take(80)) } }
                 item { Field(draft.notes, t("Notes & tags", "Заметки и метки"), multi = true) { draft = draft.copy(notes = it) } }
                 item {
-                    SwitchRow(t("★ Favorites", "★ Избранные"), favorite) { favorite = it }
+                    SwitchRow(t("Favorites", "Избранное"), favorite) { favorite = it }
                     RowAction(t("Manage tags", "Управление метками"), icon = Glyph.Tag) { organizer.subject = "voice:$key" }
                 }
                 items(d.folders, key = { it.id }) { row ->
@@ -169,7 +176,7 @@ fun Studio.CharacterEditor(v: Voice) {
                     Txt(t("Expression", "Выразительность"))
                     PrecisionSettingControl(delivery.expression, { draft = draft.copy(delivery = delivery.copy(expression = it)) }, valueRange = 0f..2f, default = 1f)
                     Txt(t("Symbols", "Знаки"))
-                    Strip {
+                    ActionGroup {
                         Pill(t("Global", "Общие"), delivery.symbols == null) { draft = draft.copy(delivery = delivery.copy(symbols = null)) }
                         Preset.entries.forEach { p ->
                             Pill(presetName(p), delivery.symbols?.preset == p) {

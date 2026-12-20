@@ -81,7 +81,7 @@ fun Studio.Words(c: Cell, i: Int, b: Book? = book, small: Boolean = false) {
         }
     }
     val follow = remember { BringIntoViewRequester() }
-    val reserve = with(LocalDensity.current) { 108.dp.toPx() }
+    val reserve = with(LocalDensity.current) { 16.dp.toPx() }
     LaunchedEffect(box?.top) {
         if (box != null && !small && stage == 4) follow.bringIntoView(box.copy(bottom = box.bottom + reserve))
     }
@@ -163,7 +163,7 @@ fun Studio.Prompter() {
                 Tool(Glyph.Back, s(R.string.notebooks)) { tab = 0 }
                 Portrait(currentVoice(b), 32, Modifier.clip(CircleShape).clickable { openVoices(false) })
                 Spacer(Modifier.width(8.dp))
-                Txt(b.title, 17, bold = true, mod = Modifier.weight(1f).clickable { sheet = Sheet.Details }, lines = 2)
+                Txt(b.title, 17, bold = true, mod = Modifier.weight(1f).padding(end = 8.dp).clickable { sheet = Sheet.Details }, lines = 2)
                 Pill(t("Symbols", "Знаки"), compact = true) {
                     globalPanel = false
                     symbolsOpen = true
@@ -225,7 +225,7 @@ fun Studio.Prompter() {
                     }
                 },
             state,
-            contentPadding = PaddingValues(top = 8.dp, bottom = 135.dp),
+            contentPadding = PaddingValues(vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(if (zen || b.continuous) 22.dp else 14.dp),
         ) {
             itemsIndexed(b.cells, key = { _, c -> c.id }) { i, c ->
@@ -268,7 +268,7 @@ fun Studio.Prompter() {
                                 val role = c.voice.ifEmpty { voiceFor(c.text, b.voice.ifEmpty { voice }, auto) }
                                 val v = collection.find { it.key == role }
                                 Txt(
-                                    (v?.let(::label) ?: "") + if (c.speed != 1f) " · " + c.speed.rate() else "",
+                                    (v?.let(::playerName) ?: "") + if (c.speed != 1f) " · " + c.speed.rate() else "",
                                     13,
                                     colors.sub,
                                     mod = Modifier.weight(1f),
@@ -330,7 +330,7 @@ fun Studio.Prompter() {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Txt(
                                     if (c.muted) t("Muted", "Без звука") else t("Pause", "Пауза") + "  " + c.pause + t(" ms", " мс"),
-                                    12,
+                                    13,
                                     colors.sub,
                                     mod = Modifier.weight(1f),
                                 )
@@ -408,7 +408,7 @@ fun BoxScope.Dock() {
     with(vm) {
         val b = book ?: return
         Glass(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).widthIn(max = 510.dp)
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 510.dp).padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp)
                 .pointerInput(Unit) { detectVerticalDragGestures { _, y -> if (y < -8f && selection.isEmpty()) sheet = Sheet.Player } },
             36,
             2,
@@ -426,7 +426,7 @@ fun BoxScope.Dock() {
                     Tool(Glyph.Close, t("Show controls", "Показать панели")) { zen = false }
                 }
             } else {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                         Portrait(currentVoice(b), 48, Modifier.clip(CircleShape).clickable { openVoices(true) }.semantics { contentDescription = t("Voice", "Голос") })
                         Tool(Glyph.Prev, if (pace.shadow) t("Repeat phrase", "Повторить фразу") else t("Previous", "Назад")) {

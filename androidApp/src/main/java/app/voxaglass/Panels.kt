@@ -246,7 +246,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                                 message = t("Enter whole minutes", "Введите целое число минут")
                                             }
                                         }
-                                        Strip {
+                                        ActionGroup {
                                             listOf(0, 5, 15, 30, 60).forEach { min ->
                                                 Pill(if (min == 0) t("Off", "Выкл.") else "$min " + t("min", "мин"), min == sleep) {
                                                     timer(min)
@@ -437,21 +437,18 @@ private fun Studio.CellEditor(b: Book, c: Cell?) {
             message = t("Add some text", "Введите текст")
         }
     }
-    Strip {
-        Pill(t("Default", "Основной"), v.isEmpty()) { v = "" }
-        voicesList.forEach { item -> Pill(label(item), v == item.key) { v = item.key } }
-    }
-    Strip {
+    VoiceChoice(v) { v = it }
+    ActionGroup {
         Pill(t("Mute", "Без звука"), mute) { mute = !mute }
         Pill(t("Collapse", "Свернуть"), collapsed) { collapsed = !collapsed }
     }
-    Txt(t("Speed", "Скорость") + "   " + pace.rate())
+    Txt(t("Speed", "Скорость"))
     PrecisionSettingControl(pace, { pace = it }, valueRange = .1f..5f, default = 1f)
     Milliseconds(t("Pause before", "Пауза до"), before) { before = it }
     Milliseconds(t("Pause after", "Пауза после"), pause) { pause = it }
-    Txt(t("Pitch", "Высота тона") + "   " + pitch)
+    Txt(t("Pitch", "Высота тона"))
     PrecisionSettingControl(pitch, { pitch = it }, valueRange = -12f..12f)
-    Txt(t("Gain", "Усиление") + "   " + gain + t(" dB", " дБ"))
+    Txt(t("Gain, dB", "Усиление, дБ"))
     PrecisionSettingControl(gain, { gain = it }, valueRange = -24f..12f)
     Txt(t("Stereo balance", "Баланс каналов"))
     PrecisionSettingControl(pan, { pan = it }, valueRange = -1f..1f)
@@ -532,7 +529,7 @@ private fun Studio.SoundEditor() {
     val flat = Sound()
     val speechPreset = Sound(listOf(-6, -4, -2, 0, 0, 2, 3, 2, 0, -1), compress = true, gate = true)
     val radio = Sound(listOf(0, 2, 3, 2, 1, 0, 1, -1, -2, -2), compress = true, room = 6)
-    Strip {
+    ActionGroup {
         Pill(t("Flat", "Без эффектов"), config == flat) { config = flat }
         Pill(t("Ultra-Clarity", "Микронаушник"), config.clarity) { config = Sound(clarity = true) }
         Pill(t("Podcast", "Подкаст"), config == speechPreset) { config = speechPreset }
@@ -546,7 +543,7 @@ private fun Studio.SoundEditor() {
             message = t("Wait for export to finish", "Дождитесь окончания экспорта")
         }
     }
-    Strip {
+    ActionGroup {
         Pill(t("Compressor", "Компрессор"), config.compress) { config = config.copy(compress = !config.compress) }
         Pill(t("Noise gate", "Шумоподавление"), config.gate) { config = config.copy(gate = !config.gate) }
     }

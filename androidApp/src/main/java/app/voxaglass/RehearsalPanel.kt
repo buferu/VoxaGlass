@@ -5,16 +5,11 @@ import androidx.compose.runtime.Composable
 import kotlin.math.roundToInt
 
 @Composable
-fun Studio.SwitchRow(label: String, on: Boolean, change: (Boolean) -> Unit) {
-    RowAction(label, if (on) t("On", "Вкл.") else t("Off", "Выкл.")) { change(!on) }
-}
-
-@Composable
 fun Studio.RehearsalPanel() {
     SwitchRow(t("Ultra-Clarity", "Чёткая речь"), sound.clarity) { applySound(sound.copy(clarity = it)) }
     Txt(t("180 Hz high-pass · presence +4.5 dB · 4:1", "Срез 180 Гц · разборчивость +4,5 дБ · 4:1"), 13, colors.sub)
     SwitchRow(t("Sum to mono", "Свести в моно"), pace.mono) { pacing(pace.copy(mono = it)) }
-    Strip {
+    ActionGroup {
         listOf(t("Left", "Левый"), t("Both", "Оба"), t("Right", "Правый")).forEachIndexed { i, label ->
             Pill(label, pace.ear == i - 1) { pacing(pace.copy(ear = i - 1)) }
         }

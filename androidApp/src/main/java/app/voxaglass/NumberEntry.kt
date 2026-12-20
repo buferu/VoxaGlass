@@ -12,9 +12,9 @@ fun Studio.SpeedPanel(notebook: Book?) {
     var rate by rememberSaveable { mutableFloatStateOf(speed) }
     var target by rememberSaveable { mutableStateOf(false) }
     PrecisionSettingControl(rate, { rate = it }, valueRange = .1f..5f, default = 1f, suffix = "×")
-    Strip {
+    ActionGroup {
         listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { multiplier ->
-            Pill(multiplier.rate(), rate == multiplier) { rate = multiplier }
+            Pill(multiplier.rate(), rate == multiplier, compact = true) { rate = multiplier }
         }
     }
     if (notebook != null) {

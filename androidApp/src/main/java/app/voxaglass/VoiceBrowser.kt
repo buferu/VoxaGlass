@@ -143,27 +143,34 @@ fun Studio.filteredVoices(query: String, installedOnly: Boolean): List<Voice> {
 
 @Composable
 fun Studio.VoiceTools(count: Int, installedOnly: Boolean = false) {
-    CastStrip()
+    if (installedOnly) VoiceFilterDialog(count)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CastStrip()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!installedOnly) {
+                Pill(t("On device", "На устройстве"), filters.local, compact = true) {
+                    filters = filters.copy(local = !filters.local)
+                }
+            }
+            TagButton("voice")
+            Spacer(Modifier.weight(1f))
+            Txt(count.toString() + " / " + (if (installedOnly) voicesList.size else collection.size), 14, colors.sub)
+            Tool(
+                Glyph.Tune,
+                t("Filter and sort", "Фильтры и сортировка"),
+                if (filters == VoiceFilters()) colors.ink else colors.accent,
+            ) { filterOpen = true }
+        }
+    }
+}
+
+@Composable
+fun Studio.VoiceFilterDialog(count: Int) {
     DisposableEffect(Unit) {
         onDispose {
             audition.stop()
             filterOpen = false
         }
-    }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (!installedOnly) {
-            Pill(t("On device", "На устройстве"), filters.local, compact = true) {
-                filters = filters.copy(local = !filters.local)
-            }
-        }
-        TagButton("voice")
-        Spacer(Modifier.weight(1f))
-        Txt(count.toString() + " / " + (if (installedOnly) voicesList.size else collection.size), 14, colors.sub)
-        Tool(
-            Glyph.Tune,
-            t("Filter and sort", "Фильтры и сортировка"),
-            if (filters == VoiceFilters()) colors.ink else colors.accent,
-        ) { filterOpen = true }
     }
     if (!filterOpen) return
     AlertDialog(

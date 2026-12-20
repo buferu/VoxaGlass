@@ -3,7 +3,6 @@ package app.voxaglass
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -62,35 +61,37 @@ fun Studio.SymbolPanel() {
         if (active?.id == previewId) stop()
         symbolsOpen = false
     }
-    AlertDialog(
+    StudioDialog(
         onDismissRequest = ::close,
-        containerColor = colors.bg,
         title = { Txt(if (global) t("Global symbols", "Знаки для всех") else t("Notebook symbols", "Знаки блокнота"), 20, bold = true) },
         text = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(contentPadding = PaddingValues(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!global) {
                     item {
                         SwitchRow(t("Use defaults", "Использовать общие"), custom == null) { set(if (it) null else retained ?: profile) }
                     }
                 }
                 item {
-                    Strip {
-                        Preset.entries.forEach { p ->
-                            Pill(presetName(p), profile.preset == p, compact = true) {
-                                set(if (p == Preset.Custom) profile.change(emptyList()) { Reading.Tone } else SymbolProfile(p))
-                            }
-                        }
+                    ChoiceMenu(t("Reading", "Чтение"), Preset.entries.map(::presetName), profile.preset.ordinal) { index ->
+                        val p = Preset.entries[index]
+                        set(if (p == Preset.Custom) profile.change(emptyList()) { Reading.Tone } else SymbolProfile(p))
                     }
-                    val status = spoken.take(5).joinToString(" ")
-                    Txt(if (counts == null) "…" else t("Detected ${used.size} · spoken ${spoken.size} $status\nTone $tone · ignored ${used.size - tone - spoken.size}", "Найдено ${used.size} · вслух ${spoken.size} $status\nИнтонация $tone · пропуск ${used.size - tone - spoken.size}"), 14, colors.sub)
                 }
                 item {
-                    Strip {
-                        Pill(t("Detected", "В тексте"), group < 0, compact = true) { group = -1 }
-                        categories.forEachIndexed { index, title -> Pill(title, group == index, compact = true) { group = index } }
+                    ChoiceMenu(t("Group", "Группа"), listOf(t("Detected", "В тексте")) + categories, group + 1) { group = it - 1 }
+                }
+                item {
+                    val ignored = used.size - tone - spoken.size
+                    val summary = t("Detected · ", "Найдено · ") + (counts?.size ?: "…")
+                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Txt(summary, 17, bold = true)
+                        Txt(t("Spoken ${spoken.size}  ·  Tone $tone  ·  Ignored $ignored", "Вслух ${spoken.size}  ·  Интонация $tone  ·  Пропуск $ignored"), 14, colors.sub)
+                        if (spoken.isNotEmpty()) Txt(spoken.take(8).joinToString("   "), 15, colors.accent)
                     }
+                }
+                item {
                     if (signs.isNotEmpty()) {
-                        Strip {
+                        ActionGroup {
                             Pill(t("Speak all", "Читать всё"), compact = true) { set(profile.change(signs) { Reading.Speak }) }
                             Pill(t("Mute all", "Без слов"), compact = true) { set(profile.change(signs) { Reading.Tone }) }
                             Pill(t("Invert", "Инверсия"), compact = true) { set(profile.change(signs) { if (profile.mode(it) == Reading.Speak) Reading.Tone else Reading.Speak }) }
@@ -101,18 +102,18 @@ fun Studio.SymbolPanel() {
                     val mode = profile.mode(sign)
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Pill(sign + " · " + (counts?.get(sign) ?: 0), mode == Reading.Speak, compact = true) {
+                            Pill(sign + " · " + (counts?.get(sign) ?: 0), mode == Reading.Speak, mod = Modifier.widthIn(min = 70.dp), compact = true) {
                                 set(profile.change(listOf(sign)) { if (mode == Reading.Speak) Reading.Tone else Reading.Speak })
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Txt(signName(sign, ru), 14, bold = true)
-                                Txt(modeName(mode), 13, colors.sub)
+                                Txt(modeName(mode), 13, if (mode == Reading.Speak) colors.accent else colors.sub)
                             }
                             Tool(Glyph.Edit, t("Edit ", "Изменить ") + sign) { selectedSign = if (selectedSign == sign) "" else sign }
                         }
                         if (selectedSign == sign) {
-                            Strip { Reading.entries.forEach { value -> Pill(modeName(value), mode == value, compact = true) { set(profile.change(listOf(sign)) { value }) } } }
+                            ActionGroup { Reading.entries.forEach { value -> Pill(modeName(value), mode == value, compact = true) { set(profile.change(listOf(sign)) { value }) } } }
                             if (mode == Reading.Speak) {
                                 Field(profile.rules[sign]?.word.orEmpty(), signName(sign, ru)) { word ->
                                     val next = profile.change(listOf(sign)) { Reading.Speak }

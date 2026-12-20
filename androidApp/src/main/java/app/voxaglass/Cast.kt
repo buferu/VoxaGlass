@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,14 +44,18 @@ private fun Studio.folderColor(f: CastFolder) = Color.hsv(inks[f.color], .68f, i
 
 @Composable
 fun Studio.CastStrip() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Tool(Glyph.Folder, t("Collections", "Коллекции"), colors.accent) { foldersOpen = true }
-        Strip {
-            Pill(t("All", "Все"), selectedFolder.isEmpty(), compact = true) { selectedFolder = "" }
-            Pill(t("★ Favorites", "★ Избранные"), selectedFolder == STARS, compact = true) { selectedFolder = STARS }
-            organizer.data.folders.forEach { f ->
-                Pill((f.icon + " " + f.name).trim(), selectedFolder == f.id, compact = true) { selectedFolder = f.id }
+    val folders = organizer.data.folders
+    val options = listOf(t("All voices", "Все голоса"), t("Favorites", "Избранные")) + folders.map { (it.icon + " " + it.name).trim() }
+    val ids = listOf("", STARS) + folders.map { it.id }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceMenu("", options, ids.indexOf(selectedFolder).coerceAtLeast(0), Modifier.weight(1f)) { selectedFolder = ids[it] }
+        Glass(radius = 16, picked = selectedFolder == STARS) {
+            Tool(Glyph.Star, t("Favorites", "Избранные"), if (selectedFolder == STARS) colors.accent else colors.sub) {
+                selectedFolder = if (selectedFolder == STARS) "" else STARS
             }
+        }
+        Glass(radius = 16) {
+            Tool(Glyph.Folder, t("Collections", "Коллекции"), colors.accent) { foldersOpen = true }
         }
     }
 }
@@ -103,12 +106,11 @@ fun Studio.Folders() {
         organizer.save(d.copy(folders = list))
         close()
     }
-    AlertDialog(
+    StudioDialog(
         onDismissRequest = ::close,
-        containerColor = colors.bg,
         title = { Txt(t("Collections", "Коллекции"), 21, bold = true) },
         text = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(contentPadding = PaddingValues(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (f == null) {
                     item { Action(t("New collection", "Новая коллекция"), icon = Glyph.Add) { draft = CastFolder() } }
                     items(d.folders, key = { it.id }) { row ->

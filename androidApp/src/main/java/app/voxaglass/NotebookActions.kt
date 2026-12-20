@@ -131,7 +131,7 @@ fun Studio.CellSearch(b: Book) {
     LazyColumn(
         Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(9.dp),
-        contentPadding = PaddingValues(bottom = 140.dp),
+        contentPadding = PaddingValues(bottom = 8.dp),
     ) {
         items(results, key = { b.cells[it].id }) { i ->
             val c = b.cells[i]

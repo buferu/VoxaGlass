@@ -72,7 +72,7 @@ fun Studio.AdvancedSettings(query: String) {
             }
             6 -> {
                 SwitchRow(t("Mono", "Моно"), pace.mono) { pacing(pace.copy(mono = it)) }
-                Strip {
+                ActionGroup {
                     listOf(t("Left", "Левый"), t("Both", "Оба"), t("Right", "Правый")).forEachIndexed { i, name ->
                         Pill(name, pace.ear == i - 1) { pacing(pace.copy(ear = i - 1)) }
                     }

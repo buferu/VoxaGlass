@@ -11,8 +11,8 @@ android {
         applicationId = "app.voxaglass"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.4.0-rc.1"
         ndk { abiFilters += providers.gradleProperty("onlyAbi").orNull?.let { listOf(it) }
             ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

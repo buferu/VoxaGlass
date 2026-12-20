@@ -26,6 +26,13 @@ fun Modifier.arrive(distance: Int = 10): Modifier {
 }
 
 @Composable
+fun Studio.VoiceChoice(key: String, change: (String) -> Unit) {
+    val keys = listOf("") + voicesList.map { it.key }
+    val names = listOf(t("Default", "Основной")) + voicesList.map(::label)
+    ChoiceMenu(t("Voice", "Голос"), names, keys.indexOf(key).coerceAtLeast(0)) { change(keys[it]) }
+}
+
+@Composable
 fun Studio.VoicePicker() {
     var filter by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(loaded) { syncProfiles() }
@@ -146,7 +153,7 @@ fun Studio.Milliseconds(label: String, value: Int, onValue: (Int) -> Unit) {
         whole = true,
         default = if (label.endsWith("after", true) || label.endsWith("после", true)) 350f else 0f,
     )
-    Strip { for (ms in listOf(0, 250, 500, 1000, 2000, 5000)) Pill(ms.toString(), value == ms, compact = true) { set(ms) } }
+    ActionGroup { for (ms in listOf(0, 250, 500, 1000, 2000, 5000)) Pill(ms.toString(), value == ms, compact = true) { set(ms) } }
 }
 
 @Composable
@@ -197,10 +204,7 @@ fun Studio.BatchEditor(b: Book) {
     Property(0, t("Pause before", "Пауза до")) { Milliseconds(t("Before", "До"), before) { before = it } }
     Property(1, t("Pause after", "Пауза после")) { Milliseconds(t("After", "После"), after) { after = it } }
     Property(2, t("Voice", "Голос")) {
-        Strip {
-            Pill(t("Default", "Основной"), actor.isEmpty()) { actor = "" }
-            voicesList.forEach { v -> Pill(label(v), actor == v.key) { actor = v.key } }
-        }
+        VoiceChoice(actor) { actor = it }
     }
     Property(3, t("Speed", "Скорость") + "   " + rate.rate()) {
         PrecisionSettingControl(rate, { rate = it }, valueRange = .1f..5f, default = 1f)

@@ -121,8 +121,6 @@ class MainActivity : ComponentActivity() {
                         }
                         if (!pip) {
                             CompositionLocalProvider(LocalBackdrop provides (if (layered) content else null)) {
-                                if (vm.stage == 4 && !vm.zen && vm.tab != 1) vm.Navigation(Modifier.align(Alignment.BottomCenter))
-                                if (vm.stage == 4 && vm.tab == 1 && vm.book?.cells?.isNotEmpty() == true) Dock()
                                 if (vm.sheet != Sheet.None) {
                                     vm.Panel {
                                         if (packageManager.hasSystemFeature("android.software.picture_in_picture")) {
@@ -403,8 +401,9 @@ fun Studio.FolderPicker() {
 
 @Composable
 fun Studio.Workspace() {
-    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 20.dp)) {
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.widthIn(max = 760.dp).fillMaxWidth().weight(1f).padding(horizontal = 18.dp)) {
             key(tab) {
                 Box(Modifier.fillMaxSize().arrive()) {
                     when (tab) {
@@ -415,6 +414,10 @@ fun Studio.Workspace() {
                     }
                 }
             }
+        }
+        if (!keyboard && tab != 1 && !zen) Navigation(Modifier)
+        if (!keyboard && tab == 1 && book?.cells?.isNotEmpty() == true) {
+            Box(Modifier.fillMaxWidth()) { Dock() }
         }
     }
 }
@@ -428,7 +431,7 @@ fun Studio.Navigation(mod: Modifier) {
     val dp = LocalDensity.current
     val place by animateFloatAsState(tab.toFloat(), spring(.78f, 480f), label = "droplet")
     val mini = active != null && active?.id == book?.id && (playing || loading || word >= 0)
-    Column(mod.navigationBarsPadding().widthIn(max = 570.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(mod.widthIn(max = 570.dp).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (mini) {
             Glass(
                 Modifier.fillMaxWidth().pointerInput(Unit) {
@@ -438,8 +441,9 @@ fun Studio.Navigation(mod: Modifier) {
                 2,
                 action = { sheet = Sheet.Player },
             ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Portrait(currentVoice(), 52)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Portrait(currentVoice(), 44)
+                    Spacer(Modifier.width(12.dp))
                     Txt(active?.title.orEmpty(), 15, bold = true, mod = Modifier.weight(1f), lines = 1)
                     PlayButton(44)
                 }

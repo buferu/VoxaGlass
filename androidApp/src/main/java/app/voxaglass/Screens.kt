@@ -30,7 +30,7 @@ import kotlin.math.*
 @Composable
 fun Studio.EmptyLibrary() {
     Column(
-        Modifier.fillMaxSize().padding(bottom = 102.dp).verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         Arrangement.Center,
         Alignment.CenterHorizontally,
     ) {
@@ -55,7 +55,7 @@ fun Studio.EmptyLibrary() {
 
 @Composable
 fun Studio.Header(title: String, icon: Glyph, desc: String, action: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Txt(title, 31, bold = true, mod = Modifier.weight(1f))
         Glass(radius = 30) { Tool(icon, desc, colors.accent, click = action) }
     }
@@ -122,9 +122,10 @@ fun Studio.LibraryScreen() {
                 organizer.reverse = reverse
                 organizer.save()
             }
-            Strip {
-                (listOf("", pinned) + books.map { it.folder }.filter { it.isNotBlank() }.distinct() + archive).forEach { label ->
-                    Pill(label.ifEmpty { t("All", "Все") }, activeFilter == label, compact = true) { activeFilter = label }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val choices = (listOf("", pinned) + books.map { it.folder }.filter { it.isNotBlank() } + archive).distinct()
+                ChoiceMenu("", choices.map { it.ifEmpty { t("All notebooks", "Все блокноты") } }, choices.indexOf(activeFilter).coerceAtLeast(0), Modifier.weight(1f)) {
+                    activeFilter = choices[it]
                 }
                 val inTrash = activeFilter == trash
                 Glass(
@@ -145,7 +146,7 @@ fun Studio.LibraryScreen() {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = PaddingValues(bottom = 238.dp),
+                contentPadding = PaddingValues(bottom = 8.dp),
             ) {
                 if (list.isEmpty()) {
                     item {
@@ -282,27 +283,30 @@ fun Studio.CatalogScreen() {
         }
         Spacer(Modifier.height(12.dp))
         Field(q, s(R.string.search), search = true) { q = it }
-        if (!scripts) {
-            VoiceTools(options.size)
-        } else {
-            OrderBar(
-                "script",
-                listOf(
-                    t("Newest", "Новые"),
-                    t("Title", "Название"),
-                    t("Duration", "Длительность"),
-                    t("Cells", "Ячейки"),
-                    t("Category", "Категория"),
-                    t("Language", "Язык"),
-                ),
-                order,
-                reverse,
-            ) { i, desc ->
-                order = i
-                reverse = desc
+        if (!scripts) VoiceFilterDialog(options.size)
+        LazyColumn(contentPadding = PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                if (!scripts) {
+                    VoiceTools(options.size)
+                } else {
+                    OrderBar(
+                        "script",
+                        listOf(
+                            t("Newest", "Новые"),
+                            t("Title", "Название"),
+                            t("Duration", "Длительность"),
+                            t("Cells", "Ячейки"),
+                            t("Category", "Категория"),
+                            t("Language", "Язык"),
+                        ),
+                        order,
+                        reverse,
+                    ) { i, desc ->
+                        order = i
+                        reverse = desc
+                    }
+                }
             }
-        }
-        LazyColumn(contentPadding = PaddingValues(top = 16.dp, bottom = 194.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (q.isEmpty()) {
                 item {
                     if (scripts) {
@@ -317,12 +321,13 @@ fun Studio.CatalogScreen() {
                             },
                             14,
                             colors.accent,
-                            mod = Modifier.clickable { syncProfiles(true) }.padding(vertical = 8.dp),
+                            mod = Modifier.clickable { syncProfiles(true) }.padding(vertical = 5.dp),
                         )
                     }
                 }
             }
             if (!scripts) {
+                if (options.isEmpty()) item { Txt(t("No matching voices", "Подходящих голосов нет"), 15, colors.sub) }
                 items(options, key = { it.key }) { v ->
                     VoiceRow(v, Modifier.animateItem())
                 }
@@ -367,12 +372,12 @@ fun Studio.Preferences() {
         Header(s(R.string.settings), Glyph.Tune, t("Themes", "Темы")) { sheet = Sheet.Themes }
         Field(q, s(R.string.search), search = true) { q = it }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 200.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (matches("performance battery glass blur энергия батарея стекло размытие профиль производительность")) {
                 Txt(t("Performance", "Производительность"), 17, bold = true)
-                Strip {
+                ActionGroup {
                     listOf(t("Beauty", "Красота"), t("Balanced", "Баланс"), t("Battery saver", "Экономия")).forEachIndexed { i, title ->
                         Pill(title, profile == i, compact = true) {
                             profile = i
@@ -435,7 +440,7 @@ fun Studio.Preferences() {
             }
             if (matches("шрифт текст размер чтение интервал font text reading size spacing")) {
                 Txt(t("Reading", "Чтение"), 18, bold = true, mod = Modifier.padding(top = 10.dp))
-                Strip {
+                ActionGroup {
                     listOf("Manrope", "Literata", "JetBrains Mono", "Atkinson").forEachIndexed { i, f ->
                         Pill(f, font == i) {
                             font = i
