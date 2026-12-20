@@ -23,6 +23,11 @@ class StudioTest {
             renderFile(file, f, script, audio, voices.first().key, true, Video()) {}
             assertTrue(file.length() > 25)
             if (f == Format.ASUF) assertEquals(script, ProjectArchive.read(file.inputStream()))
+            if (f == Format.WAV && android.os.Build.VERSION.SDK_INT >= 29) {
+                val cache = output.resolve("test.opus")
+                kotlinx.coroutines.withTimeout(15000) { encodeOpus(file, cache) }
+                assertEquals("OggS", cache.inputStream().use { it.readBytes().take(4).toByteArray().decodeToString() })
+            }
         }
         for (v in voices.drop(1)) {
             val b = Book(v.key, listOf(Cell(if (v.key.startsWith("ru")) "Проверка связи." else "This is a sound check.")), voice = v.key)
@@ -40,6 +45,10 @@ class StudioTest {
             db.save(b.copy(title = "Other"))
             assertEquals(b, db.history(b.id).first())
             db.save(b.copy(deleted = 1))
+            db.purge(b.id)
+            assertFalse(b.id in db.search("слыш"))
+            assertTrue(db.history(b.id).isEmpty())
+            assertTrue(db.all().none { it.id == b.id })
         }
         assertEquals("слово.", b.segments(1, 4).single().text)
     }
@@ -54,7 +63,7 @@ class StudioTest {
             val matrix = (args.getString("matrix") ?: "ru0,en0,ru1,en1").split(',')
             for (variant in matrix) {
                 val language = variant.take(2)
-                val style = variant.last().digitToInt()
+                val style = variant.drop(2).toInt()
                 val scripts = templates(language == "ru")
                 val sample = scripts[0]
                 fun capture(name: String, configure: Studio.() -> Unit) {
@@ -88,6 +97,16 @@ class StudioTest {
                 capture("export") { sheet = Sheet.Export; format = Format.MP4 }
                 capture("catalog") { sheet = Sheet.None; tab = 2 }
                 capture("settings") { tab = 3 }
+                capture("themes") { sheet = Sheet.Themes }
+                capture("rehearsal") { sheet = Sheet.Rehearse }
+                capture("speed") { sheet = Sheet.Speed }
+                capture("sound") { sheet = Sheet.Sound }
+                capture("archive") { sheet = Sheet.Export; format = Format.ASUF }
+                capture("search") { sheet = Sheet.None; tab = 1; finding = true }
+                capture("edit") { finding = false; sheet = Sheet.Edit }
+                capture("voice") { sheet = Sheet.Voice }
+                capture("filters") { filterOpen = true }
+                capture("batch") { filterOpen = false; selection = sample.cells.map { it.id }.toSet(); sheet = Sheet.Batch }
             }
         }
     }

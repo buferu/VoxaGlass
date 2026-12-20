@@ -1,0 +1,10 @@
+root = true
+
+[*.{kt,kts}]
+charset = utf-8
+end_of_line = lf
+indent_size = 4
+insert_final_newline = true
+ktlint_code_style = intellij_idea
+ktlint_function_naming_ignore_when_annotated_with = Composable
+ij_kotlin_packages_to_use_import_on_demand = androidx.compose.**,java.util.**,kotlinx.coroutines.**,kotlinx.serialization.**,app.voxaglass.**,kotlin.math.**,android.media.**,android.graphics.**,androidx.media3.**,org.junit.**,java.io.**,com.k2fsa.**

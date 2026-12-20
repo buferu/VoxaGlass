@@ -48,7 +48,7 @@ jobs:
             adb install -r -t androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
             adb shell am instrument -w app.voxaglass.debug.test/androidx.test.runner.AndroidJUnitRunner | tee results.txt
             adb pull /sdcard/Android/data/app.voxaglass.debug/files/qa .
-            grep -q 'OK (9 tests)' results.txt
+            grep -q 'OK (11 tests)' results.txt
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: python3 scripts/check_media.py qa
       - uses: actions/upload-artifact@v4
