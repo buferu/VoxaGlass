@@ -48,7 +48,7 @@ class PlaybackService : MediaSessionService() {
 data class Voice(val key: String, val en: String, val ru: String, val art: Int, val speaker: Int = 0,
     val model: String = key, val pitch: Float = 0f, val tempo: Float = 1f,
     val category: String = "studio", val sample: String = "", val checksum: String = "",
-    val pack: VoicePack? = null, val langCode: String = key.take(2).lowercase())
+    val pack: VoicePack? = null, val langCode: String = key.take(2).lowercase(), val avatar: String = "")
 val voices = listOf(
     Voice("ru_RU-dmitri", "Dmitri", "Дмитрий", R.drawable.prism),
     Voice("en_US-ljspeech", "Clara", "Клара", R.drawable.pearl),

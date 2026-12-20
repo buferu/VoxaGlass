@@ -119,36 +119,122 @@ class Library(context: Context) : AutoCloseable {
     override fun close() = db.close()
 }
 
+@kotlinx.serialization.Serializable
+data class NotebookSettings(
+    val sound: Sound = Sound(),
+    val pacing: Pacing = Pacing(),
+    val voice: String = "",
+    val auto: Boolean = true,
+    val headings: Boolean = false,
+    val font: Int = 0,
+    val size: Int = 24,
+    val line: Float = 1.4f,
+    val theme: Int = 0,
+    val dictionary: Map<String, String> = emptyMap(),
+    val speed: Float = 1f,
+    val optics: Optics = Optics(),
+    val metadata: Publication = Publication(),
+) {
+    init {
+        require(sound.bands.size == 10 && sound.bands.all { it in -9..9 } && sound.room in 0..40)
+        require(font in 0..3 && size in 16..48 && line in 1.15f..1.9f && theme in 0..11)
+        require(speed in .1f..5f && voice.matches(Regex("[a-zA-Z0-9_-]{0,72}")))
+    }
+}
+
+@kotlinx.serialization.Serializable
+data class Publication(val category: String = "", val tags: String = "", val description: String = "",
+    val author: String = "", val language: String = "en") {
+    init {
+        require(category.length <= 100 && tags.length <= 1024 && description.length <= 1000 && author.length <= 120)
+        require(language.matches(Regex("[a-z]{2}")))
+    }
+}
+
 object ProjectArchive {
-    fun write(book: Book, out: OutputStream) {
+    private val allowed = Regex("(media|audio_cache)/[A-Za-z0-9_-]{1,120}[.][a-zA-Z0-9]{1,5}")
+    fun write(book: Book, out: OutputStream, assets: List<java.io.File> = emptyList()) {
+        book.validate()
+        val settings = book.snapshot.ifEmpty { codec.encodeToString(NotebookSettings(dictionary = book.rules, speed = book.speed)) }
+        val pub = codec.decodeFromString<NotebookSettings>(settings).metadata
         val manifest = buildJsonObject {
-            put("version", 1)
+            put("version", 2)
+            put("schemaVersion", 2)
             put("title", book.title)
+            put("appVersion", BuildConfig.VERSION_NAME)
+            put("category", pub.category)
+            put("author", pub.author)
+            put("description", pub.description)
+            put("language", pub.language)
+            put("tags", JsonArray(pub.tags.ifBlank { book.tags }.split(',').map(String::trim).filter(String::isNotEmpty).map(::JsonPrimitive)))
             put("encrypted", false)
+            put("bound", book.snapshot.isNotEmpty())
+            put("durationMs", book.duration)
             put("voice_ids", JsonArray((book.cells.map { it.voice } + book.voice)
                 .filter(String::isNotEmpty).distinct().map(::JsonPrimitive)))
         }
+        val notebook = codec.encodeToString(book.copy(snapshot = "")).toByteArray()
+        require(notebook.size <= 16_000_000 && settings.toByteArray().size <= 4_000_000)
+        require(assets.size <= 1024 && assets.sumOf { it.length() } <= 128_000_000L)
         ZipOutputStream(out).use { zip ->
-            for ((file, text) in mapOf("manifest.json" to manifest.toString(), "notebook.json" to codec.encodeToString(book))) {
+            for ((file, bytes) in mapOf("manifest.json" to manifest.toString().toByteArray(), "notebook.json" to notebook,
+                    "settings_snapshot.json" to settings.toByteArray())) {
                 zip.putNextEntry(ZipEntry(file))
-                zip.write(text.toByteArray())
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            zip.putNextEntry(ZipEntry("media/"))
+            zip.closeEntry()
+            for (file in assets) {
+                val name = file.parentFile!!.name + "/" + file.name
+                require(allowed.matches(name))
+                zip.putNextEntry(ZipEntry(name))
+                file.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
         }
     }
 
-    fun read(input: InputStream): Book {
+    fun read(input: InputStream, directory: java.io.File? = null): Book {
         val files = mutableMapOf<String, String>()
+        val seen = mutableSetOf<String>()
+        var budget = 128_000_000L
         ZipInputStream(input).use { zip ->
-            while (files.size < 2) {
-                val entry = requireNotNull(zip.nextEntry)
-                require(entry.name in listOf("manifest.json", "notebook.json") && entry.name !in files)
-                files[entry.name] = zip.limited(4_000_000).decodeToString()
+            while (true) {
+                val name = zip.nextEntry?.name ?: break
+                require(seen.size < 1030 && seen.add(name))
+                when (name) {
+                    "manifest.json", "notebook.json", "settings_snapshot.json" ->
+                        files[name] = zip.limited(if (name == "notebook.json") 16_000_000 else 4_000_000).decodeToString(throwOnInvalidSequence = true)
+                    "media/", "audio_cache/" -> require(zip.read() == -1)
+                    else -> {
+                        require(allowed.matches(name))
+                        val file = directory?.resolve(name)
+                        file?.parentFile?.mkdirs()
+                        val buffer = ByteArray(32768)
+                        file?.outputStream().use { output ->
+                            while (true) {
+                                val n = zip.read(buffer)
+                                if (n < 0) break
+                                budget -= n
+                                require(budget >= 0)
+                                output?.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                }
             }
         }
         val manifest = codec.parseToJsonElement(files.getValue("manifest.json")).jsonObject
-        require(manifest["version"]?.jsonPrimitive?.int == 1 && manifest["encrypted"]?.jsonPrimitive?.boolean != true)
-        return codec.decodeFromString<Book>(files.getValue("notebook.json")).validate()
+        val version = manifest.getValue("version").jsonPrimitive.int
+        require(version in 1..2 && manifest["encrypted"]?.jsonPrimitive?.boolean != true)
+        val b = codec.decodeFromString<Book>(files.getValue("notebook.json")).validate()
+        if (version == 1) return b.copy(snapshot = "")
+        require(manifest.getValue("schemaVersion").jsonPrimitive.int == 2 && manifest.getValue("title").jsonPrimitive.content == b.title)
+        val raw = files.getValue("settings_snapshot.json")
+        val settings = codec.decodeFromString<NotebookSettings>(raw)
+        require(settings.dictionary == b.rules && settings.speed == b.speed)
+        return b.copy(snapshot = if (manifest["bound"]?.jsonPrimitive?.boolean == false) "" else raw)
     }
 }
 

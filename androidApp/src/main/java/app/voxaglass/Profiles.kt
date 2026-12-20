@@ -1,6 +1,7 @@
 package app.voxaglass
 
 import android.content.Context
+import androidx.compose.ui.graphics.asImageBitmap
 import android.util.AtomicFile
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,7 +21,7 @@ import java.net.URL
 import kotlinx.serialization.json.*
 
 private const val VOICE_ROOT = "https://raw.githubusercontent.com/buferu/VoxaGlass/voice-assets/bank-2"
-private const val BANK = "$VOICE_ROOT/bank.json"
+private const val BANK = INDEX_URL
 
 data class VoicePack(val size: Long, val sha: String, val url: String)
 
@@ -58,7 +59,7 @@ internal fun parseStudio(raw: String): List<Voice> {
         require(field("preview").matches(Regex("catalog/(samples|previews)/[A-Za-z0-9_-]+\\.ogg")))
         require(checksum.matches(field("sha256")) && field("category") in setOf("anime","studio","character","retro"))
         Voice(id, label("en"), label("ru"), R.drawable.pearl, speaker, model, pitch, tempo,
-            field("category"), field("preview"), field("sha256"), packs[model])
+            field("category"), field("preview"), field("sha256"), packs[model], avatar = item["avatarSha256"]?.jsonPrimitive?.content.orEmpty())
     }
     require(voices.all { base -> entries.any { it.key == base.key && it.model == base.key && it.pack == null } })
     require(entries.distinctBy { it.model to it.speaker }.size == entries.size)
@@ -84,10 +85,11 @@ fun refreshStudio(ctx: Context): List<Voice> {
     http.connectTimeout = 7000
     http.readTimeout = 10000
     try {
-        prefs.getString("voice_assets_etag", null)?.let { http.setRequestProperty("If-None-Match", it) }
+        prefs.getString("catalog_data_etag", null)?.let { http.setRequestProperty("If-None-Match", it) }
         if (http.responseCode == 304) return studioProfiles(ctx)
         check(http.responseCode == 200)
-        val data = http.inputStream.use { it.limited(256000) }
+        val data = codec.parseToJsonElement(http.inputStream.use { it.limited(1000000) }.decodeToString())
+            .jsonObject.getValue("bank").toString().toByteArray()
         val parsed = parseStudio(data.decodeToString(throwOnInvalidSequence = true))
         val target = cache(ctx)
         val stream = target.startWrite()
@@ -98,7 +100,7 @@ fun refreshStudio(ctx: Context): List<Voice> {
             target.failWrite(stream)
             throw e
         }
-        prefs.edit().putString("voice_assets_etag", http.getHeaderField("ETag")).apply()
+        prefs.edit().putString("catalog_data_etag", http.getHeaderField("ETag")).apply()
         return parsed
     } finally { http.disconnect() }
 }
@@ -108,6 +110,26 @@ private val inks = listOf(0xff134471, 0xff863550, 0xff28655e, 0xff623e87, 0xff96
 @Composable
 fun Portrait(profile: Voice?, size: Int, modifier: Modifier = Modifier) {
     val key = profile?.key.orEmpty()
+    val ctx = LocalStudio.current.app
+    val digest = profile?.avatar.orEmpty()
+    val portrait by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, digest) {
+        if (checksum.matches(digest)) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val file = ctx.cacheDir.resolve("$digest.png")
+                val bytes = if (file.exists() && file.length() < 256000) file.readBytes() else {
+                    val http = connection("https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/$key.png")
+                    try { http.inputStream.use { it.limited(256000) } } finally { http.disconnect() }
+                }
+                check(bytes.sha256() == digest)
+                if (!file.exists()) file.writeBytes(bytes)
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    portrait?.let {
+        androidx.compose.foundation.Image(it, null, modifier.size(size.dp).clip(CircleShape))
+        return
+    }
     val seed = key.hashCode().ushr(1)
     val tone = Color(inks[(seed xor (seed ushr 11)) % inks.size])
     val name = if (LocalStudio.current.ru) profile?.ru else profile?.en

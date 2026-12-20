@@ -106,7 +106,8 @@ class MainActivity : ComponentActivity() {
                                 } else vm.message = vm.t("Picture-in-picture unavailable", "Режим «Картинка в картинке» недоступен")
                             }
                             vm.ConfirmDialog()
-                            if (vm.stage == 4 && vm.sheet == Sheet.None && vm.confirmation == null) vm.UpdateNotice()
+                            if (vm.incoming != null) vm.ProjectImport()
+                            else if (vm.stage == 4 && vm.sheet == Sheet.None && vm.confirmation == null) vm.UpdateNotice()
                             if (vm.message.isNotEmpty()) {
                                 LaunchedEffect(vm.message) { delay(3600); vm.message = "" }
                                 Glass(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(20.dp), z = 3,

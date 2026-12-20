@@ -225,6 +225,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Format.entries.forEach { f -> Pill(f.name, f == format) { format = f } }
                                     }
+                                    if (format == Format.ASUF) ProjectOptions()
                                     if (format == Format.MP4) {
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                             Box(Modifier.width(90.dp).height(150.dp), Alignment.Center) {
@@ -261,7 +262,8 @@ fun Studio.Panel(pip: () -> Unit) {
                                     Txt(if (format == Format.ASUF) t("Portable project with all cells, cues and pronunciations.",
                                         "Переносимый проект с ячейками, заметками и словарём.") else t("Saved on this device.", "Файл сохраняется на устройстве."), 14, colors.sub)
                                     if (exporting >= 0) Txt("$exporting%", 19, colors.accent)
-                                    else Action(t("Save file", "Сохранить файл"), icon = Glyph.Send) {
+                                    else Action(if (format != Format.ASUF) t("Save file", "Сохранить файл") else
+                                        t("Save notebook", "Сохранить блокнот") + " · .asuf", icon = Glyph.Send) {
                                         output.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                                             addCategory(Intent.CATEGORY_OPENABLE)
                                             type = format.mime

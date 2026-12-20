@@ -23,6 +23,8 @@ data class Cell(
     val pitch: Float = 0f,
     val heading: String = "",
     val pan: Float = 0f,
+    val section: String = "",
+    val chips: List<String> = emptyList(),
 ) {
     val words get() = tokenize(text)
     fun estimate(speedFactor: Float) = if (muted) 0 else
@@ -44,6 +46,8 @@ data class Book(
     val speed: Float = 1f,
     val continuous: Boolean = false,
     val modified: Long = 0,
+    val created: Long = 0,
+    val snapshot: String = "",
 ) {
     val text get() = cells.joinToString("\n\n") { it.text }
     val duration get() = cells.sumOf { it.estimate(speed) }

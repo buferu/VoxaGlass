@@ -69,7 +69,7 @@ suspend fun renderFile(
     progress(100)
 }
 
-private class Encoder(format: MediaFormat) : AutoCloseable {
+internal class Encoder(format: MediaFormat) : AutoCloseable {
     val codec: MediaCodec = MediaCodec.createEncoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
     private val info = MediaCodec.BufferInfo()
     var track = -1

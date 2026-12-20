@@ -72,6 +72,55 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf("")
     var exporting by mutableIntStateOf(-1)
     var format by mutableStateOf(Format.WAV)
+    var publication by mutableStateOf(Publication())
+    var includeCache by mutableStateOf(false)
+    var incoming by mutableStateOf<Book?>(null)
+    var shareFile by mutableStateOf<Uri?>(null)
+    private var defaults: NotebookSettings? = null
+
+    fun settings(b: Book) = NotebookSettings(sound, pace, voice, auto, speakHeadings, font, size, line,
+        theme, b.rules, b.speed, optics, publication)
+
+    private fun restore(config: NotebookSettings) {
+        stop()
+        voice = config.voice.ifBlank { voice }
+        auto = config.auto
+        speakHeadings = config.headings
+        speech.headings = config.headings
+        font = config.font
+        size = config.size
+        line = config.line
+        theme = config.theme
+        optics = config.optics
+        publication = config.metadata
+        applySound(config.sound)
+        pacing(config.pacing)
+    }
+
+    fun acceptProject(b: Book, apply: Boolean) {
+        incoming = null
+        val copy = if (apply) b else b.copy(snapshot = "", voice = "", speed = 1f,
+            cells = b.cells.map { it.copy(voice = "", speed = 1f, pause = 350, before = 0, pitch = 0f, gain = 0f, pan = 0f) })
+        save(copy, true)
+    }
+
+    private suspend fun writeProject(tmp: File, b: Book, config: NotebookSettings, audio: Boolean) {
+        val root = app.filesDir.resolve("projects/${b.id}")
+        val files = root.resolve("media").listFiles().orEmpty().filter { it.isFile }.toMutableList()
+        val folder = tmp.resolveSibling(tmp.name + "-parts")
+        try {
+            if (audio && android.os.Build.VERSION.SDK_INT >= 29) {
+                val cache = folder.resolve("audio_cache")
+                cache.mkdirs()
+                val wave = folder.resolve("speech.wav")
+                renderFile(wave, Format.WAV, b, speech, config.voice, config.auto, video) { exporting = it / 2 }
+                val opus = cache.resolve("speech.opus")
+                withTimeout(600000) { encodeOpus(wave, opus) }
+                files.add(opus)
+            }
+            ProjectArchive.write(b.copy(snapshot = codec.encodeToString(config)), tmp.outputStream(), files)
+        } finally { folder.deleteRecursively() }
+    }
     var video by mutableStateOf(Video())
     var targetFolder by mutableStateOf(prefs.getString("saf", null))
     var search by mutableStateOf("")
@@ -168,7 +217,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                 books = withContext(store) { repo.all() }
                 if (book == null) currentId = books.firstOrNull { it.deleted == 0L && !it.archived }?.id
                 speed = book?.speed ?: 1f
-                catalog = withContext(store) { sources.flatMap { runCatching { sourceIndex(app, it, true) }.getOrDefault(emptyList()) } }
+                catalog = withContext(store) { (listOf(INDEX_URL) + sources).distinct().flatMap { runCatching { sourceIndex(app, it, true) }.getOrDefault(emptyList()) } }
                 setProfiles(loadProfiles())
                 loaded = true
             }.onFailure { library.completeExceptionally(it); fail(it) }
@@ -204,7 +253,9 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     fun save(b: Book, open: Boolean = false) {
-        val updated = b.copy(modified = System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val updated = b.copy(modified = now, created = b.created.takeIf { it > 0 } ?: b.modified.takeIf { it > 0 } ?: now,
+            snapshot = if (b.snapshot.isNotEmpty() && b.id == currentId) codec.encodeToString(settings(b)) else b.snapshot)
         runCatching { updated.validate() }.onFailure { fail(it); return }
         books = (listOf(updated) + books.filterNot { it.id == b.id }).sortedByDescending { it.pinned }
         if (open) open(updated)
@@ -218,7 +269,16 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     }
 
     fun open(b: Book) {
-        if (b.id != currentId) disconnect()
+        if (b.id != currentId) {
+            disconnect()
+            defaults?.let(::restore)
+            defaults = null
+            publication = Publication(language = lang, tags = b.tags.take(1024))
+            if (b.snapshot.isNotEmpty()) {
+                defaults = settings(b)
+                restore(codec.decodeFromString<NotebookSettings>(b.snapshot))
+            }
+        }
         if (active?.id != b.id) stop()
         currentId = b.id
         bookSelection = emptySet()
@@ -386,6 +446,8 @@ class Studio(val app: Application) : AndroidViewModel(app) {
         refreshRunning = true
         viewModelScope.launch {
             try {
+                val latest = withContext(Dispatchers.IO) { sourceIndex(app, INDEX_URL, false) }
+                catalog = latest + catalog.filterNot { it.source == INDEX_URL }
                 setProfiles(loadProfiles(refresh = true))
                 lastRefresh = System.currentTimeMillis()
                 catalogStatus = "GitHub"
@@ -663,12 +725,15 @@ class Studio(val app: Application) : AndroidViewModel(app) {
     fun export(uri: Uri, b: Book, type: Format) {
         if (exporting >= 0) return
         exporting = 0
+        val config = settings(b)
+        val audio = includeCache
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
                     val tmp = File.createTempFile("vox", "." + type.name.lowercase(), app.cacheDir)
                     try {
-                        renderFile(tmp, type, b, speech, voice, auto, video) { exporting = it }
+                        if (type == Format.ASUF) writeProject(tmp, b, config, audio)
+                        else renderFile(tmp, type, b, speech, voice, auto, video) { exporting = it }
                         requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { out ->
                             tmp.inputStream().use { it.copyTo(out) }
                         }
@@ -676,6 +741,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
                         tmp.delete()
                     }
                 }
+                if (type == Format.ASUF) shareFile = uri
                 message = t("File saved", "Файл сохранён")
             }.onFailure(::fail)
             exporting = -1
@@ -687,7 +753,7 @@ class Studio(val app: Application) : AndroidViewModel(app) {
             runCatching {
                 val result = withContext(Dispatchers.IO) { importFile(app, uri) }
                 when (result) {
-                    is Book -> save(result.copy(id = newId(), deleted = 0L, archived = false), true)
+                    is Book -> if (result.snapshot.isEmpty()) save(result, true) else incoming = result
                     is Voice -> { setProfiles(loadProfiles()); sheet = Sheet.Voice }
                     is String -> { draft = result; sheet = Sheet.New }
                 }

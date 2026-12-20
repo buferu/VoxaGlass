@@ -12,7 +12,10 @@ import java.util.zip.ZipInputStream
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
-data class Remote(val source: String, val url: String, val hash: String, val name: String, val ru: String, val pack: Boolean, val profile: Voice? = null)
+const val INDEX_URL = "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/index.json"
+
+data class Remote(val source: String, val url: String, val hash: String, val name: String, val ru: String, val pack: Boolean, val profile: Voice? = null,
+    val language: String = "", val category: String = "", val count: Int = 0, val duration: Int = 0, val modified: Long = 0L)
 
 internal fun connection(text: String, github: Boolean = true): HttpURLConnection {
     val url = URL(text)
@@ -71,7 +74,9 @@ fun sourceIndex(ctx: Context, url: String, offline: Boolean): List<Remote> {
                     sample = sample, checksum = sample.toByteArray().sha256(),
                     pack = VoicePack(0, hash, link), langCode = o.getValue("language").jsonPrimitive.content.take(2).lowercase())
             } else null
-            Remote(url, link, hash, en, ru, kind == "voices", profile)
+            Remote(url, link, hash, en, ru, kind == "voices", profile, o["language"]?.jsonPrimitive?.content.orEmpty(),
+                o["category"]?.jsonPrimitive?.content.orEmpty(), o["cellsCount"]?.jsonPrimitive?.int ?: 0,
+                o["durationMs"]?.jsonPrimitive?.int ?: 0, o["modified"]?.jsonPrimitive?.long ?: 0L)
         }
     }
     if (fresh != null) { dest.writeText(fresh); etag.writeText(tag) }
@@ -207,7 +212,16 @@ fun importFile(ctx: Context, uri: Uri): Any {
                 }
                 contents.toString().also { require(it.isNotBlank()) }
             }
-            first == 80 && second == 75 -> ProjectArchive.read(stream)
+            first == 80 && second == 75 -> {
+                val id = newId()
+                val dir = ctx.filesDir.resolve("projects/$id")
+                try {
+                    ProjectArchive.read(stream, dir).copy(id = id, deleted = 0L, archived = false)
+                } catch (e: Exception) {
+                    dir.deleteRecursively()
+                    throw e
+                }
+            }
             else -> {
                 val text = stream.limited(2_000_000).decodeToString(throwOnInvalidSequence = true)
                 require('\u0000' !in text)
