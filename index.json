@@ -274,7 +274,7 @@
         "category": "studio",
         "hz": 22050,
         "gender": "male",
-        "avatarSha256": "3921c4d9a20640d0372d65db2cb13838ecc9964f302c91a76cfb960d639dbcf6",
+        "avatarSha256": "da73b74090be156bbe158e508d3bb355096fc6db588033a3beb27a07a660a005",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-dmitri.png"
       },
       {
@@ -291,7 +291,7 @@
         "preview": "catalog/samples/ru_RU-april.ogg",
         "sha256": "38caeefbfb7a72988f076769b90f5d38dfe2e975506d0dbc33eb066cb65dad11",
         "hz": 22050,
-        "avatarSha256": "013cb4c1fc0f8e802b0cea38a39c2d42716ef5f94279db6d956282a70cfc6888",
+        "avatarSha256": "65c522208a30611d49cd88d77aebd884b1c82dff1ed8eeb5abdd1d2163028b23",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-april.png"
       },
       {
@@ -309,7 +309,7 @@
         "category": "studio",
         "hz": 22050,
         "gender": "female",
-        "avatarSha256": "9762873e8ce4b593b8ee460b1ce981cc36035cc4846c76f1623f9ed152d039b7",
+        "avatarSha256": "67f8c0f6026e22f90fc71d07cdf257f60b9d42d9c6e15448b580448168de1b09",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-ljspeech.png"
       },
       {
@@ -327,7 +327,7 @@
         "category": "studio",
         "hz": 22050,
         "gender": "male",
-        "avatarSha256": "3766a43c5898e5a6308b624ac4f5f2748625a97aad1a40feba330e38d63f8f7a",
+        "avatarSha256": "f072546110ee15d8ce392cb1c8aee7170f38820a6c8d061692de21707bf2f38f",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-denis.png"
       },
       {
@@ -345,7 +345,7 @@
         "category": "studio",
         "hz": 22050,
         "gender": "male",
-        "avatarSha256": "df153c8eb334fd45a32ad235d72dc1a1534eba04f31549387efbb8c3e26113c6",
+        "avatarSha256": "396e53eb4bc0e23768ebbfa336076b4810f49a7ad44c26bada92d8464a19759b",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-ruslan.png"
       },
       {
@@ -362,7 +362,7 @@
         "preview": "catalog/samples/ru_RU-dict.ogg",
         "sha256": "53fe0945708bea349c89d3ee1871abe9c2fd75891639b0d13c12622d1d4a8f2b",
         "hz": 22050,
-        "avatarSha256": "40c4cb993b3e6e6af55629c8c3d48802657b0e85ca13b9979f5a7b50ec04fbce",
+        "avatarSha256": "c27adb704ba22958fe5715d4c6231d9e03beb5b26036cafba0ed424e63904138",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-dict.png"
       },
       {
@@ -379,7 +379,7 @@
         "preview": "catalog/samples/ru_RU-fr.ogg",
         "sha256": "63ca902fa81148ddc22f9f666bc2385e7a0b5fa4d1853ca4084350d87db25f6d",
         "hz": 22050,
-        "avatarSha256": "c84ff5febdbc536e6f44f12b22aea6546368d254e9cf15ad27cff711638da66f",
+        "avatarSha256": "97ee7f5d3d5a581314655a4500f5df3822be9638f1d4d40b90c3c5f773f69a09",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-fr.png"
       },
       {
@@ -396,7 +396,7 @@
         "preview": "catalog/samples/ru_RU-igm.ogg",
         "sha256": "c8a435d4f38f83bd1c44663488b6c8c5feba0aa6614017f1de22f6eabb993ba4",
         "hz": 22050,
-        "avatarSha256": "ae2142e816af767ca45edf1963d244f60eddd53b8c06a0675a27a1890884cca8",
+        "avatarSha256": "0bf274f7a232b56a7385a9cebf8ec861f73422449ef0fc73b7c961f8c1a9fa3c",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-igm.png"
       },
       {
@@ -413,7 +413,7 @@
         "preview": "catalog/samples/ru_RU-kat.ogg",
         "sha256": "116b0582ff06145e17e83edf52af4d33f84d4e19c4e125c7366a6adc8d76a242",
         "hz": 22050,
-        "avatarSha256": "a7b0819e238a887c7cbb0cf5eb5c625877c4effdde349a8ba0d2b02608e7db30",
+        "avatarSha256": "00ebecfaee02400149f0d47633ed483dca4ca2fd13d05b6e7ebe1f7f786477a6",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-kat.png"
       },
       {
@@ -430,7 +430,7 @@
         "preview": "catalog/samples/ru_RU-mari.ogg",
         "sha256": "8eb56bcea90fef4ede78807cc895e4336525214f162a7b5470f102ca819115b5",
         "hz": 22050,
-        "avatarSha256": "e2c34a673405d7fc314e79038cefde869cfd9306fddffb672e4923284e35b83a",
+        "avatarSha256": "6354cb2c64af2682ffddd4226f909efd744367cd2176316c277aae7bbd212ec9",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-mari.png"
       },
       {
@@ -447,7 +447,7 @@
         "preview": "catalog/samples/ru_RU-nara.ogg",
         "sha256": "d4f35a369f9703509c3689dc486604d33a88243d07abd122623ce35c0fee3fc0",
         "hz": 22050,
-        "avatarSha256": "86fe5be22c963187d98935f7a252306980f34e6edeb1a64cac22956020a182b3",
+        "avatarSha256": "31193e7b17a4ab2c15dc7841fbfb54f2317e4e33f5c12d60f38b984e379efdde",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-nara.png"
       },
       {
@@ -464,7 +464,7 @@
         "preview": "catalog/samples/ru_RU-sova.ogg",
         "sha256": "57b7df9e56b17bb241d1dc9f0f33f061768a5ff1557e7031049220d5914d4d9a",
         "hz": 22050,
-        "avatarSha256": "9ce8a5a4629cb075cbb29a7310ff8750ad1b17b69efcbfefdda7329e1b0c7ff7",
+        "avatarSha256": "9e12ae81783c052ccfa79d252fe97b27c632c51fb5c15c104b105e088afe5cad",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-sova.png"
       },
       {
@@ -481,7 +481,7 @@
         "preview": "catalog/samples/ru_RU-sushkov.ogg",
         "sha256": "048bb14f9c04fa33d3470a3e735450e675f765ed8ba10c3707d72e4091f140dc",
         "hz": 22050,
-        "avatarSha256": "55758706da2aad63c98adee4f46bc0c4a1c19a1d2789d8e21a7ca45eb6bbd877",
+        "avatarSha256": "6656aaa1ef577f1cf679b0de8ae98b771140d1748b937a47236bb9d32420ad6b",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-sushkov.png"
       },
       {
@@ -498,7 +498,7 @@
         "preview": "catalog/samples/ru_RU-terra.ogg",
         "sha256": "6bb9036ce236c6eb121300a19c2bc42faccdc1a00ed123f64d16d03eebe8ae6b",
         "hz": 22050,
-        "avatarSha256": "14bc23caf8665af47a16f7c4e546a29dad3dcce2fb612d6543b05e2dae1b1e9a",
+        "avatarSha256": "7485a2dcc2f71c0bd8941b5e77c9a778ba340a6cea4bcf3bb9eaaa38c5842553",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/ru_RU-terra.png"
       },
       {
@@ -515,7 +515,7 @@
         "sha256": "ee56c533365339aeb2bd8064e996f7e8956fa4e2d6d9b7a368c12fbf2fafaa51",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "6e9a50b4429de5c78f3b99f6305c3988c2c69f062820233337d273f76d079b9d",
+        "avatarSha256": "6a6d3cd7e6f71a939100b8dcc95d442ec4f2eea6ac497d5a693c0868c1c7173f",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-libritts_r.png"
       },
       {
@@ -532,7 +532,7 @@
         "sha256": "20e70de61ba954cc08db013f995df5b08e1286c269854782d776697cc2c49705",
         "category": "anime",
         "hz": 22050,
-        "avatarSha256": "ed2d324ff1f8310fe6bcebf5121d5603a6f6797f8fcc020cef7cad2f37605ac1",
+        "avatarSha256": "8e2b7309308b4847ad18cc9e248304c5ff93ecdb7c40d097fc742cbb83c6a283",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-hana.png"
       },
       {
@@ -549,7 +549,7 @@
         "sha256": "2c05fd0432e0dee7dc6406f7db63afe04c854c6c7fe82d3c0c9124f0b9ce205f",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "3d203af68e0f03e6eaeec8730c48bfa2fd3b21d4e89bc63e20ded62deb13a69e",
+        "avatarSha256": "631dbf2669e2fde9ed96f7afb54674d55c6e73f89a5a4db1f0dbc8dc530ae2d2",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-copper.png"
       },
       {
@@ -566,7 +566,7 @@
         "sha256": "6574053ece8fa3d812fd3fec62135cf76a58b235e59b9632f31aa2c7fab0a011",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "5cfb76d4e0b7a147a0df747fb61e25b2b36730abcd18aa1bc8637febef34f1aa",
+        "avatarSha256": "00fc25f92d0cb457cfb4cfe360a2e8097e03ded6a67a64b7b4172ce7c569590e",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-fin.png"
       },
       {
@@ -583,7 +583,7 @@
         "sha256": "cca85ef32bece2a6e0cc5adc1bc2a0a40ad337391cd10c91b45801b3dde16963",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "a2ae9b0d9cc90bd06bfb0d694b25dc96fe0f2cb53168b36f9141752ab99b8a86",
+        "avatarSha256": "e524d99db1c90c5aa377993992add248d94b366b6c1416027af5a8e39389f6d9",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-willow.png"
       },
       {
@@ -600,7 +600,7 @@
         "sha256": "42275dfee3cf7a9c3a482f5c6a9422b45dda0ecabe93e71661eec1da28665ae6",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "cf243706a73108f889944ff17331f89aacc67bac9e1ea212ba238b56008d3cdd",
+        "avatarSha256": "5234429da8ba8745a44914e9d4cde940914b7c271da763cc49772a9cfaab6694",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-ada.png"
       },
       {
@@ -617,7 +617,7 @@
         "sha256": "c4873bef4750883ae6dc7b3f56624b5ebe73b7015b03efa71de088c601b7113d",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "1ae3694b31c7924f8abc45e774f34725693d867b76578925bafdaf8194d4796d",
+        "avatarSha256": "50e5e5ed10d0e93b846ca2f1d8cb6d6f51df1b1f1b85c01c7f20c3616fc7783e",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-orion.png"
       },
       {
@@ -634,7 +634,7 @@
         "sha256": "79e13e8859db49d43c0b497786d83fdb2fab3939e2e0ccf200927fae530a7b84",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "8b5cea0a0067f42c43418279f05e0e6c429bd3a4842f1c0946e9168fd7e00ed2",
+        "avatarSha256": "c5b66317cd052ca80048adea04eaf3c731d3c312133e70f7852c4f4cd8eaa464",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-freya.png"
       },
       {
@@ -651,7 +651,7 @@
         "sha256": "320aec23e52e3a7d2f159d6a0e084b5b5da74c4edd28dfce5fad6b1de1a5c3e7",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "cfc89dc90ec88d8c29602a5ba36f84af9313c309f38a19446efb2d7aab544608",
+        "avatarSha256": "3efbb1fefaca81d325a85398b5cf884e6dda33da31eeaa5800a7b789c770b867",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-luna.png"
       },
       {
@@ -668,7 +668,7 @@
         "sha256": "28f4f37a1becb8f371ec25fb09afc223da5f666e6d9999dc47f82b4d0ace923b",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "c3fc0d9f7cfd814646a77084faba14bffcc080768029079cb94f2a857c266852",
+        "avatarSha256": "f58f2ef9b2123b1fc8c28adc71ad8c1a94c4560cdc4df0239c0aa5cfa855d8dc",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-ember.png"
       },
       {
@@ -685,7 +685,7 @@
         "sha256": "d9a4f423b360078c622ba77e084718ce256c97f40bcd6070ec467a0cb7c7cc40",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "e9a2bd2a6e11ec6ea4c3bf22ac1b271f2a83b8abf00abae8623dd499aae9f036",
+        "avatarSha256": "94ddb62c6f687f66b8e2033a34ff3408f0fa6ed3677f892708a4b1895c04ee72",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-echo.png"
       },
       {
@@ -702,7 +702,7 @@
         "sha256": "eb240e4c705fda5352117d33e38a755aee617cba5938c4bcead54b7426645b6e",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "c4eb46c7fef76f648978307b5865f9c2a869a12ffb5dd420beae02cd35efd1d5",
+        "avatarSha256": "4aaadfe03c1b9f00412bc744388ff22bd793665494d23bc09f2cf1196745a998",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-jade.png"
       },
       {
@@ -719,7 +719,7 @@
         "sha256": "1e380dca1d0e81fda166653730e931b1ca0675aa117f3903013e2dcbb58d2aca",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "f2d13ba18752f677113a2efd5b140236b076664f03fe04d4f96fed61f5f6a7ab",
+        "avatarSha256": "add6bef89d388f7f86fd8d0b4e88430e48b18b404f8efc3fb439a6e470b6ce55",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-jelly.png"
       },
       {
@@ -736,7 +736,7 @@
         "sha256": "0c747f1c40f1e792d67fc2265a7ce5646b3230a54ac2e54c3e5a8bb926297b6c",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "94465405b338fdf16002b1e15843fcf34f9bbd62d2e368d2f9c1e48f23256c08",
+        "avatarSha256": "71b6ce248b91cfa6168f6a828eaf353ad341bdee62d0d3b9dddb617e56ebc33f",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-leon.png"
       },
       {
@@ -753,7 +753,7 @@
         "sha256": "b77f05f06576c0e7f81a6e095ee736c535e4a68d8fe87c7d9989886b927ee403",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "761a512e7317f4a6df280fada99b7528c72890dbc65bc608aeed2396c0580082",
+        "avatarSha256": "8fdf04d492d930102ef2d83afd9e60ec2feb8ecbe7dd332a9048d9960f2168a0",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-aero.png"
       },
       {
@@ -770,7 +770,7 @@
         "sha256": "469714dcd28a86472f345cde584befe459b31a6a27eaba8bd4cbcd61b51d0cd1",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "31a5eaf26ff1ebd724f38e553617f78636a589425642715672fb23b1f2ddc414",
+        "avatarSha256": "5f3e8e5cf7fdc1ff71f8afc22471e59a2a9933023553b2baef52bd3df2bf32c2",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-felix.png"
       },
       {
@@ -787,7 +787,7 @@
         "sha256": "477fc47011084e6cd3d87bfd511a54f9c0fda8e496f0cd4e09a4033f7c4af810",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "62d6f94b5a049dba7838940a5f73c7053dd49b2f4206bdf122faf59fff72e6c8",
+        "avatarSha256": "16c24c2117d21c801c6954b5bb0b3c04bef5e2e0e18c1d1aac9191d287a18ab3",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-silver.png"
       },
       {
@@ -804,7 +804,7 @@
         "sha256": "c176f31149df1cfb970d80b4fdac823b2d75eaa5c788d5ca1969aaf04e488c72",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "cd986c09b1868b0341750fdb12ff4e7a8ef7418390667258192ddcb71957111c",
+        "avatarSha256": "f6a1235d42acb3de62afd13e4d0b9e0373dfb3a29a1f538cbecf694b6879b5ea",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-moss.png"
       },
       {
@@ -821,7 +821,7 @@
         "sha256": "e3c2b488c4a808ccb1b835e2411076cfca789cd08b987c501ec6a7d3f3140df1",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "f4aadf4a20cc4cacebb6a7ee901c2b0537b7967bff0ea02bd49c729b73784bd0",
+        "avatarSha256": "f242f6208f793c816d41fb778831ee5116e458cafcf6d0fa61da22bd07355724",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-ruby.png"
       },
       {
@@ -838,7 +838,7 @@
         "sha256": "a6bdf23a6173d559b2cb031a7e818f60e073791ee5e520ee77a364bf630da9c6",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "0a381faaefa0b10522e735ccec4574a5c4d05cbfacb225908a9ac683a7cfe0ee",
+        "avatarSha256": "e632feec64e360b6b5d694d75ae599e64ef147efab6ed7f1bd0008dfc243de2b",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-bolt.png"
       },
       {
@@ -855,7 +855,7 @@
         "sha256": "6039a5c5756813b676f5e8d2b93d7d7ae304f56378d1468a12ea441297fddb3d",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "00621e4b0da7df8eee780a908f12fb4ad44faf65971c36c0c6aed405bd83abca",
+        "avatarSha256": "38ce1468c332fb094edf0d65bd5deda4e512b2ee430223e011756a2ff5125def",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-neon.png"
       },
       {
@@ -872,7 +872,7 @@
         "sha256": "667b26ca63ca5bbc33b6e8e12522c6b8b944ed435db5eb4ffdecb07f47f7a257",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "a5b5ede9a76e5ec0fd0b6ea29c01064ac41f4c879e8780af3c9842d3b9edc4d0",
+        "avatarSha256": "53c1c0e32be680a021b61f6aae7fcd738a9ad832719620b7b6bb084b854fa81d",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-flora.png"
       },
       {
@@ -889,7 +889,7 @@
         "sha256": "603f9d9057d7816e12cb805cb027c516e36f7d0ba2f47f8e3e926643a8f8f000",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "0c2988340d66aee150c9096a3bf4ff3fe792da87b3be5691f5f29c50721a4ab0",
+        "avatarSha256": "941c1f50221dd6ea0d0bc3a1626bc3633887f1dab61f3dc23fa7eb4d804c8d5b",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-pip.png"
       },
       {
@@ -906,7 +906,7 @@
         "sha256": "775c40ff927cf248aa565c405507495f955cdbbe16f172d1cefb2aac1f1eee6e",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "37e758e3b33156b411269c602149c1c12fee42a1e169866fa967b43ca67d02d7",
+        "avatarSha256": "e447684968ba5d198b3b60a732ab49120cd3fe99cdd7fb6428e874bf5f738951",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-morgan.png"
       },
       {
@@ -923,7 +923,7 @@
         "sha256": "9454f6eadb591c4471a4dfe21edf1a3e4f8d449ee5df53a92be5d09d98284d47",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "1fed22d51d6cc398fa38a98cee05c40316183fe66456b239d156395e02a03511",
+        "avatarSha256": "2a982bd3593edd5fdc793be6cc2fbd256c490b21f090051239cdad0001af8d66",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-merlin.png"
       },
       {
@@ -940,7 +940,7 @@
         "sha256": "f05cce6e86a3532e5b545ac88fce3c113c7f912ac3a7b29859de97ac18bef450",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "bb2c0e36acc9c33e24614db15c5977388f7a086d296d7fd3755322039d51477b",
+        "avatarSha256": "97efe40d79f401307629b0d13b2aefa7cf4a73e4352f867395e3ed5d64631151",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-crow.png"
       },
       {
@@ -957,7 +957,7 @@
         "sha256": "bbc45c096f752f5b56a2b801184d8fcf885784927692292649874d1d7583d424",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "6bb8dd0f81c7530a26e643cdaa44a9d271854ffbe1662bed4dc3debe6dc87211",
+        "avatarSha256": "1789637ede199b830c6f6e2d9a220789e93066fdcd032e7543710167888e652a",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-peach.png"
       },
       {
@@ -974,7 +974,7 @@
         "sha256": "be5b9a799252d893e9cabd34e59b3808c0a0502036b527fcfdb52178ccde26d2",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "ea4857ed3cda07a09fce5d460e6f7512d126098543cdaac2ff86138e364e9840",
+        "avatarSha256": "1bb072d525046be9163ba07fe62d1d000f254c5bc8abc0224f3d377c5ec6f1dd",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-dusk.png"
       },
       {
@@ -991,7 +991,7 @@
         "sha256": "63ff3f73706b9919b8c07fe0aa3cc2443e96667aaaec2dc2362d5103684b61fd",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "e5ac879e3441cea64f04e04ef17a220c7be03af96cff5a4ffd7bc11feba68de4",
+        "avatarSha256": "d63c6a6b83035dced5e8fbbde258c65fed101792625be5bd91c200ec1397b06b",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-frost.png"
       },
       {
@@ -1008,7 +1008,7 @@
         "sha256": "0e825b999a2ec4ceefdd8303b49757184b8ddc68c3108751c448b200c3a8da8e",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "188b7483d24f5614e4551b04e9127de88f7bc9138cb1ffc8d1aed683efc5ef09",
+        "avatarSha256": "6f60cce92b3f881378ebcd4218db43315dcc9e1a4868b53da5de94a348c6dbd0",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-coral.png"
       },
       {
@@ -1025,7 +1025,7 @@
         "sha256": "616a39e2faf6a4f6269699e724890e5aa5d3028fb35370ec60117cd6c5983f54",
         "category": "character",
         "hz": 22050,
-        "avatarSha256": "fe8014263d1ab7bed868757cce7ee633fbf5744061ab3dda140408bcbb89da4b",
+        "avatarSha256": "1c6937bcdf18bafd6ef7ce4e8aea989cf9d05c5c907cb9a8627ee336e3da97c7",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-briar.png"
       },
       {
@@ -1042,7 +1042,7 @@
         "sha256": "cffb3a62b99c4e564f6545a07b33df3b8014ff0812402967cc6b2f409ce908d3",
         "category": "studio",
         "hz": 22050,
-        "avatarSha256": "87377da245ed4c809adac65f9be69a1c92889a0f2640acf9b9385627de50477f",
+        "avatarSha256": "e2316eae1c6746c76b124b45c55553a3b665a6e78f6513666ab0241a745080e9",
         "avatar": "https://raw.githubusercontent.com/buferu/VoxaGlass/catalog-data/avatars/en_US-nova.png"
       }
     ]
