@@ -51,9 +51,9 @@ fun Studio.SymbolPanel() {
     fun set(next: SymbolProfile?) {
         if (global) {
             organizer.save(data.copy(globalSymbols = next ?: SymbolProfile()))
-        } else if (b != null) {
+        } else {
             if (next == null) retained = custom
-            save(b.copy(symbols = next))
+            save(requireNotNull(b).copy(symbols = next))
         }
         syncDelivery()
     }

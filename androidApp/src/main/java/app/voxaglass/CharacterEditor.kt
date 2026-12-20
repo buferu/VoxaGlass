@@ -3,7 +3,7 @@ package app.voxaglass
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.voxaglass.core.*
 import kotlinx.coroutines.*
@@ -38,7 +40,9 @@ fun Studio.CharacterEditor(v: Voice) {
     var error by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val delivery = draft.delivery
+    val previewId = remember { newId() }
     fun close() {
+        if (active?.id == previewId) stop()
         editingVoice = null
     }
     fun work(task: suspend () -> Unit) {
@@ -106,8 +110,13 @@ fun Studio.CharacterEditor(v: Voice) {
                         if (original == null) {
                             Portrait(v, 76, art = draft.art)
                         } else {
-                            val bitmap = remember(original, x, y, zoom) { crop(original, x, y, zoom) }
-                            Image(bitmap.asImageBitmap(), null, Modifier.size(76.dp).clip(CircleShape))
+                            val bitmap = remember(original) { original.asImageBitmap() }
+                            Canvas(Modifier.size(76.dp).clip(CircleShape)) {
+                                val side = (minOf(bitmap.width, bitmap.height) / zoom).toInt().coerceAtLeast(1)
+                                val left = ((bitmap.width - side) * x).toInt()
+                                val top = ((bitmap.height - side) * y).toInt()
+                                drawImage(bitmap, IntOffset(left, top), IntSize(side, side), IntOffset.Zero, IntSize(size.width.toInt(), size.height.toInt()))
+                            }
                         }
                         Column(Modifier.weight(1f)) {
                             RowAction(t("Upload", "Загрузить"), icon = Glyph.Add) { if (!busy) picker.launch("image/*") }
@@ -171,7 +180,7 @@ fun Studio.CharacterEditor(v: Voice) {
                     }
                     if (hasVoice(v)) {
                         RowAction(t("Listen", "Слушать"), icon = Glyph.Play) {
-                            play(Book(label(v), listOf(Cell(previewText.ifBlank { t("Wait... **really**?", "Постой... **правда**?") }, voice = key)), cast = mapOf(key to delivery)))
+                            play(Book(label(v), listOf(Cell(previewText.ifBlank { t("Wait... **really**?", "Постой... **правда**?") }, voice = key)), id = previewId, cast = mapOf(key to delivery)))
                         }
                     }
                 }

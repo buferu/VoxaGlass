@@ -17,13 +17,20 @@ fun portraitOptions(size: Int) = BitmapFactory.Options().apply {
     inSampleSize = if (size <= 56) 4 else 2
 }
 
+@Volatile private var illustrationFiles: List<String>? = null
+
+private fun sourcePortrait(ctx: Context, key: String): String {
+    val names = illustrationFiles ?: ctx.assets.list("portraits").orEmpty().toList().also { illustrationFiles = it }
+    val file = "$key.png"
+    return if (file in names) file else names[key.hashCode().mod(names.size)]
+}
+
 fun loadPortrait(ctx: Context, key: String, size: Int) = runCatching {
     val options = portraitOptions(size)
     if (key.matches(Regex("[a-f0-9]{64}"))) {
         BitmapFactory.decodeFile(ctx.filesDir.resolve("characters/$key.png").path, options)
     } else {
-        require(key.matches(Regex("[a-z]{2}_[A-Z]{2}-[a-z0-9_-]+")))
-        ctx.assets.open("portraits/$key.png").use { BitmapFactory.decodeStream(it, null, options) }
+        ctx.assets.open("portraits/" + sourcePortrait(ctx, key)).use { BitmapFactory.decodeStream(it, null, options) }
     }?.asImageBitmap()
 }.getOrNull()
 
@@ -60,7 +67,7 @@ fun crop(input: Bitmap, x: Float, y: Float, zoom: Float): Bitmap {
 fun remix(ctx: Context, v: Voice, delivery: app.voxaglass.core.Delivery, choices: List<Voice>, seed: Int): Bitmap {
     val index = (v.key + v.category + v.gender + delivery + seed).hashCode().mod(choices.size)
     val key = choices[index].key
-    val model = ctx.assets.open("portraits/$key.png").use { BitmapFactory.decodeStream(it) }
+    val model = ctx.assets.open("portraits/" + sourcePortrait(ctx, key)).use { BitmapFactory.decodeStream(it) }
     val matrix = ColorMatrix().apply {
         setSaturation(.62f + .17f * delivery.expression)
         postConcat(

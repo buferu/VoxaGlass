@@ -178,6 +178,7 @@ fun Studio.Panel(pip: () -> Unit) {
                                     Sheet.Tools -> if (b != null) {
                                         Txt(cellCount(b.cells.size, ru) + "   ·   " + tokenize(b.text).size + t(" words", " сл.") + "   ·   ≈ " + b.duration.timer(), 14, colors.sub)
                                         RowAction(t("Notebook details", "Свойства блокнота"), icon = Glyph.Books) { sheet = Sheet.Details }
+                                        if (b.cells.isNotEmpty()) RowAction(t("Export", "Экспорт"), icon = Glyph.Send) { sheet = Sheet.Export }
                                         if (b.cells.isNotEmpty()) {
                                             RowAction(t("Select cells", "Выбрать ячейки"), icon = Glyph.Select) {
                                                 startSelection(b)

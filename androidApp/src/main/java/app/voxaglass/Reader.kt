@@ -163,12 +163,11 @@ fun Studio.Prompter() {
                 Tool(Glyph.Back, s(R.string.notebooks)) { tab = 0 }
                 Portrait(currentVoice(b), 32, Modifier.clip(CircleShape).clickable { openVoices(false) })
                 Spacer(Modifier.width(8.dp))
-                Txt(b.title, 19, bold = true, mod = Modifier.weight(1f).clickable { sheet = Sheet.Details }, lines = 1)
-                Pill("*?", compact = true, mod = Modifier.semantics { contentDescription = t("Symbols", "Знаки") }) {
+                Txt(b.title, 17, bold = true, mod = Modifier.weight(1f).clickable { sheet = Sheet.Details }, lines = 2)
+                Pill(t("Symbols", "Знаки"), compact = true) {
                     globalPanel = false
                     symbolsOpen = true
                 }
-                if (b.cells.isNotEmpty()) Tool(Glyph.Send, t("Export", "Экспорт"), colors.accent) { sheet = Sheet.Export }
                 Tool(Glyph.More, t("Tools", "Инструменты")) { sheet = Sheet.Tools }
             }
             Row(
